@@ -90,7 +90,7 @@ jobs:
 
           url = (
               f"https://api.github.com/repos/{os.environ['GH_REPOSITORY']}"
-              f"/actions/runs/{os.environ['GH_RUN_ID']}/artifacts"
+              f"/actions/runs/{os.environ['GH_RUN_ID']}/artifacts?name={os.environ['PAGES_ARTIFACT_NAME']}"
           )
           request = urllib.request.Request(
               url,
