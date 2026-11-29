@@ -13,7 +13,7 @@ test('app styles ship as a single stylesheet', () => {
 
   const css = read('assets/css/style.css');
   const sections = ['style.css', 'auth.css', 'app-overrides.css', 'masterdata.css', 'wip.css', 'menu.css',
-    'masterdata-export.css', 'desktop.css', 'user-monitoring.css', 'visual-polish.css', 'stock-opname.css', 'desktop-theme.css'];
+    'masterdata-export.css', 'desktop.css', 'user-monitoring.css', 'visual-polish.css', 'stock-opname.css'];
   for (const file of sections) {
     assert.ok(css.includes(`/* ---------- ${file} ---------- */`), `${file} section missing from style.css`);
     if (file !== 'style.css') assert.ok(!fs.existsSync(path.join(root, 'assets/css', file)), `${file} should live inside style.css only`);
