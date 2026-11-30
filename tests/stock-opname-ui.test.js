@@ -27,6 +27,7 @@ function contentsOfStockOpnameStyles() {
 
 function runtime() {
   const handlers = {}, writes = [], confirmations = [];
+  const toasts = [];
   let pageHtml = '', pageRenders = 0;
   const history = { set outerHTML(value) { const start=pageHtml.indexOf('<section class="so-history-panel"'), close=pageHtml.indexOf('</section>',start), end=close<0?-1:close+'</section>'.length; if(start>=0&&end>start)pageHtml=pageHtml.slice(0,start)+value+pageHtml.slice(end); } };
   let partsEnabled=false;
@@ -50,6 +51,7 @@ function runtime() {
   const copy = value => JSON.parse(JSON.stringify(value));
   const w = {
     Intl, Date: FixedDate, Number, crypto: { randomUUID: () => 'request' },
+    toast: message => toasts.push(message),
     confirm: () => { throw Error('Stock Opname must not use a browser confirmation'); },
     addEventListener() {},
     document: {
@@ -95,7 +97,7 @@ function runtime() {
   vm.createContext(w);
   vm.runInContext(fs.readFileSync('assets/js/stock-opname-ui.js', 'utf8'), w);
   return {
-    ui: w.StockOpnameUI, data, writes, confirmations, page,
+    ui: w.StockOpnameUI, data, writes, confirmations, toasts, page,
     pageRenders: () => pageRenders,
      enableExpenseParts() { partsEnabled=true; }, parts,
      enableReceiptParts() {
@@ -954,6 +956,35 @@ test('Excel import preserves existing draft if validation or storage fails', asy
   assert.equal(t.writes.length,0);
 });
 
+test('Stock Opname notifies when Excel is ready, imported, rejected, and saved', async () => {
+  const t = runtime();
+  const p = t.data.state.periods[0];
+  p.end = TEST_TODAY;
+  p.result = [{ key: 'm:a', name: 'Susu', unit: 'ML', physical: 1 }];
+  await t.ui.open('close');
+  t.setExcel({
+    exportFile: async () => {},
+    readFile: async () => ({ 'm:a': { qty: '9', unit: 'ML' }, 'w:a': { qty: '0', unit: 'ML' } })
+  });
+  await t.click('excel-form');
+  await t.click('excel-close', { soId: p.id });
+  await t.importFile({});
+  assert.deepEqual(t.toasts, ['Template Excel siap diunduh.', 'Hasil Excel siap diunduh.', '2 jumlah masuk ke draft.']);
+  assert.equal(t.writes.length, 0);
+  t.setExcel({ readFile: async () => { throw Error('Rumus tidak didukung.'); } });
+  await t.importFile({});
+  assert.match(t.page.innerHTML, /Rumus tidak didukung\./);
+  assert.match(t.toasts.at(-1), /Impor Excel gagal/);
+  assert.equal(t.draft('close').counts['m:a'].qty, '9');
+  t.writeFails(true);
+  await t.click('submit');
+  assert.match(t.toasts.at(-1), /Gagal menyimpan/);
+  assert.equal(t.draft('close').counts['m:a'].qty, '9');
+  t.writeFails(false);
+  await t.click('submit');
+  assert.equal(t.toasts.at(-1), 'Stock Opname selesai dan tersimpan.');
+});
+
 test('opname template leaves physical counts blank even when the draft is filled', async () => {
   const t=runtime(); await t.ui.open('close');
   t.input({soKey:'m:a',soProp:'qty'},'42');
@@ -1105,6 +1136,29 @@ test('Stock Opname table uses lime header pills and inline physical counts durin
   t.input({soKey:'m:a',soProp:'qty'},'17');
   assert.equal(t.draft('close').counts['m:a'].qty,'17');
   assert.match(t.page.innerHTML, /so-layout-ledger/);
+});
+
+test('closed month displays its stored result, including zero and historical items, without changing other months', async () => {
+  const t = runtime();
+  Object.assign(t.data.state.periods[0], {
+    status: 'closed', end: '2026-11-30', counted_at: '2026-12-01',
+    physical: { 'm:a': 20, 'w:a': 0, 'm:archived': 3 },
+    result: [
+      { key: 'm:a', name: 'Susu', unit: 'GR', physical: 17 },
+      { key: 'w:a', name: 'WIP', unit: 'ML', physical: 0 },
+      { key: 'm:archived', name: 'Barang Lama', unit: 'PCS', physical: 3 }
+    ]
+  });
+  t.data.state.periods.push({ id: 'next', start: '2026-12-01', status: 'active', opening: { 'm:a': 17 } });
+  t.ui.render();
+  assert.match(t.page.innerHTML, /data-label="STOK FISIK"><span class="so-table-placeholder">—/);
+  await t.click('month-prev');
+  const cells = [...t.page.innerHTML.matchAll(/<td data-label="STOK FISIK">(.*?)<\/td>/g)].map(match => match[1]);
+  assert.deepEqual(cells, ['<span>3 PCS</span>', '<span>17 GR</span>', '<span>0 ML</span>']);
+  assert.match(t.page.innerHTML, /Barang Lama/);
+  assert.doesNotMatch(t.page.innerHTML, /so-physical-input/);
+  await t.click('month-next');
+  assert.doesNotMatch(t.page.innerHTML, /<td data-label="STOK FISIK"><span>(?:17 GR|0 ML|3 PCS)/);
 });
 
 test('new Stock Opname table shows active master items and all requested columns', () => {
