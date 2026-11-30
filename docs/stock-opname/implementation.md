@@ -1,5 +1,12 @@
 # Implementation and rollout
 
+## Hasil fisik dan notifikasi aksi — 30 November 2026
+
+- Tabel menampilkan jumlah dan satuan dari hasil akhir bulan yang dipilih setelah opname selesai. Angka nol tetap ditampilkan, termasuk untuk barang yang hanya ada di hasil historis. Periode yang belum ditutup menampilkan input saat form hitung dibuka.
+- Unduh template, ekspor, impor, simpan draft dan simpan transaksi menggunakan notifikasi aplikasi. Impor menyebutkan jumlah baris yang masuk ke draft. Pesan gagal tetap memiliki rincian di halaman, dan keberhasilan simpan transaksi baru ditampilkan sesudah respons dari server.
+- Perubahan mencakup `assets/js/stock-opname-ui.js`, versi aset di `index.html` dan pengujian di `tests/stock-opname-ui.test.js`. Sumber hasil tetap respons periode divisi yang berizin. Tidak ada perubahan database, RLS, RPC, autentikasi, hak akses, migrasi, atau penyimpanan lokal.
+- Pengujian memeriksa isolasi hasil antarbulan, data historis, satuan hasil dan nol, serta notifikasi sukses dan gagal. Pemeriksaan Android dengan akun admin Bar diperlukan setelah deployment.
+
 ## Dialog and draft follow-up — 11 November 2026
 
 See `dialog-draft-2026-11-11.md` for the Android confirmation fix, blank-draft behavior, operational transaction guidance, security boundaries, and remaining device checks. Merge/deploy status is recorded in its implementing PR. No database change is involved.
