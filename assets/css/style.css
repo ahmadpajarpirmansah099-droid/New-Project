@@ -12971,31 +12971,31 @@ html {
 .so-receipt-reference-form .so-history-head { margin-bottom: 6px; }
 .so-receipt-reference-form .so-history-panel .so-empty { padding: 0 0 8px; text-align: left; font-size: 11px; }
 .so-receipt-reference-form .so-empty strong { font-weight: 500; }
-.so-receipt-reference-form .so-history-date,
-.so-receipt-reference-form .so-history > .so-history-date:last-child {
+.so-item-history .so-history-date,
+.so-item-history .so-history > .so-history-date:last-child {
   padding: 0;
   margin-block: 8px;
   border: 1px solid var(--ui-line);
   border-radius: 10px;
   background: var(--ui-surface);
 }
-.so-receipt-reference-form .so-history-date > details > summary {
+.so-item-history .so-history-date > details > summary {
   padding: 0 12px;
   border-radius: 9px;
   font: 600 13px/1.4 var(--ui-font);
 }
-.so-receipt-reference-form .so-history-date > details > summary small { font-weight: 500; }
-.so-receipt-reference-form .so-history-date > details[open] > summary {
+.so-item-history .so-history-date > details > summary small { font-weight: 500; }
+.so-item-history .so-history-date > details[open] > summary {
   border-radius: 9px 9px 0 0;
   background: var(--ui-lime-soft);
 }
-.so-receipt-reference-form .so-history-date > details > summary::after {
+.so-item-history .so-history-date > details > summary::after {
   border-color: var(--ui-olive);
   transform: rotate(45deg);
 }
-.so-receipt-reference-form .so-history-date > details[open] > summary::after { transform: rotate(225deg); }
-.so-receipt-reference-form .so-history .so-date-materials { display: grid; gap: 8px; padding: 8px; }
-.so-receipt-reference-form .so-history .so-date-material-row {
+.so-item-history .so-history-date > details[open] > summary::after { transform: rotate(225deg); }
+.so-item-history .so-history .so-date-materials { display: grid; gap: 8px; padding: 8px; }
+.so-item-history .so-history .so-date-material-row {
   grid-template-columns: minmax(0,1fr) auto;
   align-items: center;
   gap: 2px 8px;
@@ -13003,15 +13003,19 @@ html {
   border: 1px solid var(--ui-line);
   border-radius: 8px;
 }
-.so-receipt-reference-form .so-date-material-row > span { font-weight: 650; }
-.so-receipt-reference-form .so-date-material-row > strong {
+.so-item-history .so-date-material-row > span { font-weight: 650; }
+.so-item-history .so-date-material-row > strong {
   padding: 3px 7px;
   border-radius: 6px;
   color: var(--ui-olive);
   background: var(--ui-lime-soft);
   font-size: 12px;
 }
-.so-receipt-reference-form .so-date-material-row > strong::before { content: '+'; }
+.so-item-history .so-date-material-row > strong::before { content: '+'; }
+.so-item-history .so-date-material-row > strong.is-negative::before { content: '−'; }
+.so-item-history .so-date-material-category { display: grid; gap: 8px; }
+.so-item-history .so-history-link[data-so-action="adjust"] { grid-column: 1 / -1; }
+.so-item-history .so-history-link[data-so-action="adjust"]::before { display: none; }
 .so-receipt-history-detail { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
 .so-receipt-history-detail + .so-receipt-history-detail { padding-top: 6px; border-top: 1px solid var(--ui-line); }
 .so-receipt-history-detail dl {
@@ -13025,14 +13029,14 @@ html {
 }
 .so-receipt-history-detail dt { color: var(--ui-muted); }
 .so-receipt-history-detail dd { margin: 0; }
-.so-receipt-reference-form .so-receipt-history-detail .so-history-actions {
+.so-item-history .so-receipt-history-detail .so-history-actions {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 0;
   margin-top: 8px;
   border-top: 1px solid var(--ui-line);
 }
-#page-stock-opname .so-receipt-reference-form .so-history-link {
+#page-stock-opname .so-item-history .so-history-link {
   min-height: 44px;
   justify-content: center;
   gap: 5px;
@@ -13048,7 +13052,7 @@ html {
   content: '';
 }
 
-#page-stock-opname .so-receipt-reference-form .so-history-more button { font-size: 11px; }
+#page-stock-opname .so-item-history .so-history-more button { font-size: 11px; }
 #page-stock-opname .so-receipt-reference-form .flt > .flt-label { font-size: 11px; }
 #page-stock-opname .so-receipt-reference-form .flt:is(
   :focus-within, .flt--static, :has(> input:not(:placeholder-shown))

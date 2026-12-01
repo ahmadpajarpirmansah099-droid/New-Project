@@ -393,18 +393,13 @@
   const docMonth=String(doc.end||doc.start||'').slice(0,7);
   const sameMonth=!!docMonth&&docMonth===monthOf(p);
   const typeLabel=labels[doc.type]||doc.type;
-  const link=(label,action)=>`<button type="button" class="so-history-link" data-so-action="${action}" ${id}${busy?' disabled':''} aria-label="${e(label+' '+typeLabel)}">${doc.type==='receipt'&&inline?receiptActionIcon(action):''}${e(label)}</button>`;
+  const link=(label,action)=>`<button type="button" class="so-history-link" data-so-action="${action}" ${id}${busy?' disabled':''} aria-label="${e(label+' '+typeLabel)}">${['receipt','expense','production'].includes(doc.type)&&inline&&['edit','void'].includes(action)?receiptActionIcon(action):''}${e(label)}</button>`;
   const editable=sameMonth&&['active','reopened'].includes(p?.status)&&!['move_in','adjustment_in','adjustment'].includes(doc.type);
   const actions=editable?link('Edit','edit')+link('Batalkan','void'):'';
   const adjust=sameMonth&&p?.status==='active'&&doc.type==='expense'&&doc.category==='Move'?link('Penyesuaian Move','adjust'):'';
   return actions||adjust?(inline?actions+adjust:`<div class="so-history-actions">${actions}${adjust}</div>`):'';
  }
  function documentRef(doc){return [doc.lines?.find(l=>l.note)?.note,'#'+String(doc.id).slice(-8)].filter(Boolean).join(' · ');}
- function identifiedActions(doc,itemKey){
-  const actions=historyDocumentActions(doc,period(),true);
-  const amounts=(doc.postings||[]).filter(r=>r.key===itemKey).map(r=>number(r.qty)+' '+r.unit);
-  return actions?'<div><span>'+e([documentRef(doc),...amounts].join(' · '))+'</span> '+actions+'</div>':'';
- }
  function historyDocument(doc,p,original=false){
   const name=e(labels[doc.type]||doc.type)+(doc.category&&['expense','adjustment'].includes(doc.type)?' · '+e(doc.category):'');
   const voidTag=doc.void?'<span class="so-history-tag is-void">Dibatalkan</span>':'';
@@ -438,7 +433,7 @@
   }
   return [...totals.values()].sort((a,b)=>a.name.localeCompare(b.name,'id'));
  }
- function receiptHistoryDetail(doc,material){
+ function itemHistoryDetail(doc,material){
   const actions=historyDocumentActions(doc,period(),true);
   const line=doc.lines?.find(row=>row.key===material.key);
   const time=new Date(doc.created_at||'');
@@ -448,7 +443,7 @@
    for(const row of doc.postings||[])if(row.key===material.key&&row.unit===material.unit)meta.push(number(row.qty)+' '+row.unit);
   }
   const note=line?.note||doc.lines?.find(row=>row.note)?.note;
-  const invoice=line?.invoice_total;
+  const invoice=doc.type==='receipt'?line?.invoice_total:null;
   const details=(note?`<dt>Catatan</dt><dd>${e(note)}</dd>`:'')+
    (invoice!=null&&String(invoice).trim()&&Number.isFinite(Number(invoice))?`<dt>Total invoice</dt><dd>${money(invoice)}</dd>`:'');
   return `<div class="so-receipt-history-detail"><small>${e(meta.filter(Boolean).join(' · '))}</small>${details?`<dl>${details}</dl>`:''}${actions?`<div class="so-history-actions">${actions}</div>`:''}</div>`;
@@ -457,9 +452,8 @@
   return dates.map(([date,entries])=>{
    const materials=materialTotals(entries,expense);
    const row=m=>{
-    if(!expense)return `<div class="so-date-material-row so-date-material-row--actions"><span>${e(m.name)}</span><strong>${number(m.qty)} ${e(m.unit)}</strong>${m.documents.map(doc=>receiptHistoryDetail(doc,m)).join('')}</div>`;
-    const actions=m.documents.map(doc=>identifiedActions(doc,m.key)).join('');
-    return `<div class="so-date-material-row so-date-material-row--actions"><span>${e(m.name)}${m.inbound?'<small>Masuk / penyesuaian</small>':''}</span><strong${!m.inbound?' class="is-negative"':''}>${number(m.qty)} ${e(m.unit)}</strong><div class="so-history-actions" aria-label="Aksi transaksi ${e(m.name)}">${actions}</div></div>`;
+    if(!expense)return `<div class="so-date-material-row so-date-material-row--actions"><span>${e(m.name)}</span><strong>${number(m.qty)} ${e(m.unit)}</strong>${m.documents.map(doc=>itemHistoryDetail(doc,m)).join('')}</div>`;
+    return `<div class="so-date-material-row so-date-material-row--actions"><span>${e(m.name)}${m.inbound?'<small>Masuk / penyesuaian</small>':''}</span><strong${!m.inbound?' class="is-negative"':''}>${number(m.qty)} ${e(m.unit)}</strong>${m.documents.map(doc=>itemHistoryDetail(doc,m)).join('')}</div>`;
    };
    let lines;
    if(expense){
@@ -478,28 +472,11 @@
   }).join('');
  }
  function productionHistoryByDate(dates){
-  return dates.map(([date,entries],index)=>{
-   const items=new Map();
-   for(const doc of entries){
-    if(doc.void)continue;
-    const seen=new Set();
-    for(const row of doc.postings||[]){
-     const qty=Number(row.qty);
-     if(!String(row.key||'').startsWith('w:')||!Number.isFinite(qty)||qty<=0||seen.has(row.key))continue;
-     seen.add(row.key);
-     if(!items.has(row.key))items.set(row.key,{name:row.name||row.key,count:0,totals:new Map()});
-     const item=items.get(row.key),unit=String(row.unit||'');
-     item.count++;
-     item.totals.set(unit,(item.totals.get(unit)||0)+qty);
-    }
-   }
-   const rows=[...items.values()].sort((a,b)=>a.name.localeCompare(b.name,'id')).map(item=>{
-    const total=[...item.totals].map(([unit,qty])=>number(qty)+' '+e(unit)).join(' / ');
-    return `<div class="so-date-material-row"><span>${e(item.name)} · ${total}</span><strong>${number(item.count)}x</strong></div>`;
-   }).join('');
+  return dates.map(([date,entries])=>{
+   const items=materialTotals(entries,false).filter(item=>String(item.key||'').startsWith('w:')&&item.inbound);
+   const rows=items.map(item=>`<div class="so-date-material-row so-date-material-row--actions"><span>${e(item.name)}<small>${number(item.documents.length)}x produksi</small></span><strong>${number(item.qty)} ${e(item.unit)}</strong>${item.documents.map(doc=>itemHistoryDetail(doc,item)).join('')}</div>`).join('');
    return historyDate(date,entries,`
     <div class="so-date-materials">${rows||'<p class="so-sales-unavailable">Tidak ada hasil produksi aktif yang tersedia pada tanggal ini.</p>'}</div>
-    <div class="so-history-actions">${entries.map(doc=>{const actions=identifiedActions(doc);return actions?'<div>'+quantityLines((doc.postings||[]).filter(r=>r.key?.startsWith('w:')&&Number(r.qty)>0))+actions+'</div>':'';}).join('')}</div>
    `,'transaksi',date===today());
   }).join('');
  }
@@ -572,7 +549,7 @@
    `<div class="so-history-more">${button('Tampilkan tanggal sebelumnya','history-more')}</div>`:'';
   return `<section class="so-history-panel" id="soHistory">
    <header class="so-history-head"><h2>Riwayat ${e(labels[historyKind])}</h2></header>
-   ${todayList}${previousList}${more}
+   ${['receipt','expense','production'].includes(historyKind)?'<div class="so-item-history">'+todayList+previousList+more+'</div>':todayList+previousList+more}
   </section>`;
  }
  function render(){
