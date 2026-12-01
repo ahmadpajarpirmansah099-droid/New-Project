@@ -644,6 +644,23 @@ test('failed transaction keeps its draft and reuses the same request on retry', 
   assert.equal(t.draft('expense'), undefined);
 });
 
+test('restored WIP draft from a closed month shows its date and waits for a valid transaction date', async () => {
+  const t=runtime();
+  t.data.state.periods[0].status='closed';
+  t.data.state.periods.push({id:'december',start:'2026-12-01',status:'active',opening:{}});
+  t.seedDraft({kind:'production',start:TEST_TODAY,end:TEST_TODAY,counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
+  await t.ui.open('production');
+  assert.match(t.page.innerHTML,/Tanggal 23 November 2026 berada di bulan yang sudah ditutup/);
+  await t.click('submit');
+  assert.equal(t.writes.length,0);
+  assert.equal(t.draft('production').counts['w:a'].qty,'1');
+  assert.match(t.toasts.at(-1),/bulan yang sudah ditutup/);
+  t.input({soField:'end'},'2026-12-01');
+  await t.click('submit');
+  assert.equal(t.writes.length,1);
+  assert.equal(t.writes[0].input.end,'2026-12-01');
+});
+
 test('Stock Opname close form removes its duplicate ledger and date control', async () => {
   const t = runtime();
   await t.ui.open('close');

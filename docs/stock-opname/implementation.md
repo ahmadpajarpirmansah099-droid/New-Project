@@ -1,5 +1,12 @@
 # Implementation and rollout
 
+## Tanggal draft transaksi dari bulan selesai — 1 Desember 2026
+
+- Draft Produksi WIP dan transaksi lain tetap mempertahankan tanggal aslinya saat dipulihkan. Jika tanggal itu berada di bulan yang sudah ditutup, form menampilkan peringatan dekat tombol simpan dan pengguna memilih tanggal transaksi yang benar melalui pemilih tanggal.
+- Validasi sebelum simpan memberi alasan yang jelas tanpa mengubah jumlah draft atau mengirim transaksi ke server. Hak akses server dan aturan periode tetap berlaku.
+- Perubahan frontend hanya pada `assets/js/stock-opname-ui.js`, versi aset `index.html`, dan tes regresi. Database, RLS, RPC, autentikasi, penyimpanan lokal, dan data operasional tidak diubah.
+- Tes 198 lulus dan 0 gagal, termasuk draft November di tengah periode Desember aktif. Uji tampilan Android setelah penerapan masih diperlukan. Riwayat Produksi WIP 1 Desember pada divisi Bar dibaca tanpa perubahan dan belum memiliki transaksi saat pemeriksaan.
+
 ## Hasil fisik dan notifikasi aksi — 30 November 2026
 
 - Tabel menampilkan jumlah dan satuan dari hasil akhir bulan yang dipilih setelah opname selesai. Angka nol tetap ditampilkan, termasuk untuk barang yang hanya ada di hasil historis. Periode yang belum ditutup menampilkan input saat form hitung dibuka.
