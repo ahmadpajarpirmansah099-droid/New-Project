@@ -13,6 +13,7 @@
  const get=()=>service.current();
  const periods=()=>get()?.state?.periods||[];
  const monthOf=p=>String(p?.start||'').slice(0,7);
+ const closedTransactionMonth=date=>periods().some(p=>monthOf(p)===String(date||'').slice(0,7)&&p.status==='closed');
  const monthLabel=p=>{const d=new Date(String(p?.start||'').slice(0,10)+'T12:00:00');return Number.isNaN(d.getTime())?String(p?.start||''):new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric'}).format(d);};
  function period(){const ps=periods();if(selectedMonth){const hit=ps.findLast(x=>monthOf(x)===selectedMonth);if(hit)return hit;}return ps.at(-1)?.status==='held'?ps.at(-2):ps.at(-1);}
  function isPending(){const p=period();return !!p&&p.status!=='reopened'&&['closed','held','opening_pending'].includes(p.status);}
@@ -184,11 +185,12 @@
   if(existing&&saved?.id!==existing)service.clearDraft(kind);
   if(saved&&!existing){
    form=saved;draftSaved=true;const recovered=restoreCorrectionCounts(form);
-   notice=recovered?'Draft Stock Opname dipulihkan; kolom yang kosong diisi dari stok fisik opname tersimpan. Periksa sebelum menyelesaikan.':kind==='receipt'?(form.id?'Draft Barang Masuk dipulihkan; tanggal bukti asli dipertahankan.':'Draft Barang Masuk dipulihkan; tanggal diterima diatur ke hari ini.'):'Draft '+labels[kind]+' dipulihkan. Lanjutkan isian.';
+   notice=recovered?'Draft Stock Opname dipulihkan; kolom yang kosong diisi dari stok fisik opname tersimpan. Periksa sebelum menyelesaikan.':kind==='receipt'?(form.id?'Draft Barang Masuk dipulihkan; tanggal bukti asli dipertahankan.':'Draft Barang Masuk dipulihkan; tanggal diterima diatur ke hari ini.'):kind==='production'&&!form.id?'Draft Produksi WIP dipulihkan; tanggal diatur ke hari ini. Periksa tanggal produksi sebelum menyimpan.':'Draft '+labels[kind]+' dipulihkan. Lanjutkan isian.';
    if(kind==='initial'&&period()?.status==='opening_pending')form.start=form.end=period().start;
-   // Edit drafts keep the original receipt date; only new receipts start today.
+   // Keep recorded transaction dates when editing; new receipt and production drafts start today.
    if(kind==='receipt'&&!form.id)form.end=today();
-   if(recovered||kind==='receipt'&&!form.id)snapshot();
+   if(kind==='production'&&!form.id)form.end=today();
+   if(recovered||['receipt','production'].includes(kind)&&!form.id)snapshot();
    if(form.target)targetRows=await service.targetCatalog(form.target);
    historyKind=kind;historyLimit=1;render();return true;
   }
@@ -293,7 +295,8 @@
   const receiptLedger=rows.length?'<div class="so-receipt-items-grid" aria-label="Daftar barang masuk">'+receiptCardsHTML+'</div>':'<p class="so-notice">Belum ada barang dipilih. Cari dan pilih barang di atas.</p>';
   const ledger=k==='close'?'<p class="so-notice">Isi jumlah fisik pada kolom STOK FISIK di tabel bawah. Jika stoknya habis, isi <strong>0</strong>. <a class="so-count-link" href="#soCountTable">Ke tabel hitung fisik</a></p>':(rows.some(r=>r.error)?masterLinks():'')+(receipt?receiptLedger:(rows.length?'<table class="so-ledger'+(isCount?' so-count-ledger':'')+'" aria-label="'+e(labels[k])+'"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>':(expense?'':'<p class="so-notice">Data belum tersedia.</p>')))+(!rows.length&&(!(receipt||expense)||!catalog().some(r=>receipt?r.key.startsWith('m:'):/^[mw]:/.test(r.key)))?masterLinks():'');
   const menuSearch=k==='sales'&&rows.length?'<label>Cari menu<input type="search" data-so-sales-search placeholder="Ketik nama menu"></label><p data-so-sales-empty hidden>Tidak ada menu yang cocok.</p>':'';
-  return '<section class="so-panel so-form"><header class="so-form-head"><h2>'+e(labels[k])+'</h2></header>'+(expense?'<div data-so-expense-toolbar>'+toolbar+'</div>':toolbar)+(expense?expenseSearch:'')+excelActions+menuSearch+(isPending()&&k!=='close'?'<p class="so-notice">Stock Awal berikutnya belum dikonfirmasi. Isian ini disimpan sebagai draft.</p>':'')+(expense?'<div data-so-expense-rows>'+ledger+'</div>':ledger)+'<footer class="so-form-footer">'+draftIndicator()+'<div class="so-actions">'+button('Simpan Draft','draft')+button('Tutup Form','cancel')+button(isCount?'Konfirmasi':'Simpan Transaksi','submit',k==='close'?'id="soCountConfirm"':'',true)+'</div></footer>'+historyHTML()+'</section>';
+  const dateWarning=!isCount&&closedTransactionMonth(form.end)?'<p class="so-notice" role="alert">Tanggal '+e(dateLabel(form.end))+' berada di bulan yang sudah ditutup. Pilih tanggal sesuai transaksi pada bulan yang aktif.</p>':'';
+  return '<section class="so-panel so-form"><header class="so-form-head"><h2>'+e(labels[k])+'</h2></header>'+(expense?'<div data-so-expense-toolbar>'+toolbar+'</div>':toolbar)+(expense?expenseSearch:'')+excelActions+menuSearch+(isPending()&&k!=='close'?'<p class="so-notice">Stock Awal berikutnya belum dikonfirmasi. Isian ini disimpan sebagai draft.</p>':'')+(expense?'<div data-so-expense-rows>'+ledger+'</div>':ledger)+dateWarning+'<footer class="so-form-footer">'+draftIndicator()+'<div class="so-actions">'+button('Simpan Draft','draft')+button('Tutup Form','cancel')+button(isCount?'Konfirmasi':'Simpan Transaksi','submit',k==='close'?'id="soCountConfirm"':'',true)+'</div></footer>'+historyHTML()+'</section>';
  }
  function receiptItemHTML(selected){
   const v=selected?(form.counts[selected.key]||{}):{},units=selected?.units||[];
@@ -682,6 +685,7 @@ ${transactionActions}
    }else if(k==='receipt')throw invalid('Isi jumlah '+r.name+' lebih dari 0 atau hapus barang dari transaksi.',r.key);
   }
   if(k==='sales'&&String(form.start||'').slice(0,7)!==String(form.end||'').slice(0,7))throw Error('Rentang Sales tidak boleh melewati pergantian bulan. Pisahkan menjadi dua transaksi: satu untuk tiap bulan.');
+  if(!['initial','close'].includes(k)&&closedTransactionMonth(form.end))throw Error('Tanggal '+dateLabel(form.end)+' berada di bulan yang sudah ditutup. Pilih tanggal transaksi pada bulan yang aktif.');
   const saved=snapshot();if(isPending()&&!['close','initial'].includes(k)){
    if(saved)notify('Transaksi tersimpan sebagai draft. Konfirmasi Stock Awal, lalu simpan draft ini.','Transaksi tersimpan sebagai draft.');
    else root.toast?.('Draft gagal disimpan di perangkat.');
@@ -842,7 +846,7 @@ ${transactionActions}
    if(token===viewGeneration){
     notice=error.message;
     if(name.startsWith('excel-'))root.toast?.('Unduh Excel gagal. Lihat pesan di atas.');
-    if(name==='submit')root.toast?.('Gagal menyimpan. Lihat pesan di atas.');
+    if(name==='submit')root.toast?.(closedTransactionMonth(form?.end)?'Tanggal transaksi ada di bulan yang sudah ditutup.':'Gagal menyimpan. Lihat pesan di atas.');
    }
   }
    finally{if(token===viewGeneration){busy=false;const history=page()?.querySelector('#soHistory');if(historyOnly&&history)history.outerHTML=historyHTML();else if(expensePart)updateExpenseParts(expensePart);else if(!skipRender)render();if(name==='expense-category')page()?.querySelector?.('.so-category-dropdown summary')?.focus();if(name==='unit-option')page()?.querySelectorAll?.('.so-unit-dropdown').forEach(node=>{if(node.dataset.soUnitKey===el.dataset.soKey)node.querySelector('summary')?.focus();});}}
