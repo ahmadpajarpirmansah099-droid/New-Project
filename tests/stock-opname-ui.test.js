@@ -644,21 +644,36 @@ test('failed transaction keeps its draft and reuses the same request on retry', 
   assert.equal(t.draft('expense'), undefined);
 });
 
-test('restored WIP draft from a closed month shows its date and waits for a valid transaction date', async () => {
+test('restored WIP draft defaults to today, retains quantities, and still blocks a closed month date', async () => {
   const t=runtime();
+  t.data.state.periods[0].start='2026-10-01';
   t.data.state.periods[0].status='closed';
-  t.data.state.periods.push({id:'december',start:'2026-12-01',status:'active',opening:{}});
-  t.seedDraft({kind:'production',start:TEST_TODAY,end:TEST_TODAY,counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
+  t.data.state.periods.push({id:'november',start:'2026-11-01',status:'active',opening:{}});
+  t.seedDraft({kind:'production',start:'2026-10-23',end:'2026-10-23',counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
   await t.ui.open('production');
-  assert.match(t.page.innerHTML,/Tanggal 23 November 2026 berada di bulan yang sudah ditutup/);
+  assert.equal(t.draft('production').end,TEST_TODAY);
+  assert.equal(t.draft('production').counts['w:a'].qty,'1');
+  assert.match(t.page.innerHTML,/tanggal diatur ke hari ini/);
+  t.input({soField:'end'},'2026-10-23');
+  t.ui.render();
+  assert.match(t.page.innerHTML,/Tanggal 23 Oktober 2026 berada di bulan yang sudah ditutup/);
   await t.click('submit');
   assert.equal(t.writes.length,0);
   assert.equal(t.draft('production').counts['w:a'].qty,'1');
   assert.match(t.toasts.at(-1),/bulan yang sudah ditutup/);
-  t.input({soField:'end'},'2026-12-01');
+  t.input({soField:'end'},TEST_TODAY);
   await t.click('submit');
   assert.equal(t.writes.length,1);
-  assert.equal(t.writes[0].input.end,'2026-12-01');
+  assert.equal(t.writes[0].input.end,TEST_TODAY);
+});
+
+test('editing an existing WIP production retains its recorded date', async () => {
+  const t=runtime();
+  t.seedDraft({id:'production-old',kind:'production',start:'2026-11-22',end:'2026-11-22',counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
+  await t.ui.open('production');
+  assert.equal(t.draft('production').end,'2026-11-22');
+  await t.click('submit');
+  assert.equal(t.writes[0].input.end,'2026-11-22');
 });
 
 test('Stock Opname close form removes its duplicate ledger and date control', async () => {

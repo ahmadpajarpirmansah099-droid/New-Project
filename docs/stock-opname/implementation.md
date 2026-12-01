@@ -2,7 +2,8 @@
 
 ## Tanggal draft transaksi dari bulan selesai — 1 Desember 2026
 
-- Draft Produksi WIP dan transaksi lain tetap mempertahankan tanggal aslinya saat dipulihkan. Jika tanggal itu berada di bulan yang sudah ditutup, form menampilkan peringatan dekat tombol simpan dan pengguna memilih tanggal transaksi yang benar melalui pemilih tanggal.
+- Saat form Produksi WIP baru dibuka, tanggal awalnya hari ini menurut Asia/Jakarta. Membuka ulang draft Produksi WIP yang belum tercatat juga mengatur tanggal ke hari ini dan memberitahu pengguna agar memeriksa tanggal produksi sebenarnya. Jumlah draft tetap ada; edit transaksi tercatat tidak mengubah tanggal aslinya.
+- Draft transaksi selain Produksi WIP dan Barang Masuk tetap mempertahankan tanggal aslinya saat dipulihkan. Jika tanggal yang dipilih berada di bulan yang sudah ditutup, form menampilkan peringatan dekat tombol simpan dan pengguna memilih tanggal transaksi yang benar melalui pemilih tanggal.
 - Validasi sebelum simpan memberi alasan yang jelas tanpa mengubah jumlah draft atau mengirim transaksi ke server. Hak akses server dan aturan periode tetap berlaku.
 - Perubahan frontend hanya pada `assets/js/stock-opname-ui.js`, versi aset `index.html`, dan tes regresi. Database, RLS, RPC, autentikasi, penyimpanan lokal, dan data operasional tidak diubah.
 - Tes 198 lulus dan 0 gagal, termasuk draft November di tengah periode Desember aktif. Uji tampilan Android setelah penerapan masih diperlukan. Riwayat Produksi WIP 1 Desember pada divisi Bar dibaca tanpa perubahan dan belum memiliki transaksi saat pemeriksaan.
