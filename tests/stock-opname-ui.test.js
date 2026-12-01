@@ -1521,3 +1521,22 @@ test('Barang Masuk reference form keeps search free of backdrop blur', () => {
  assert.doesNotMatch(css, /so-receipt-search-active/);
  assert.doesNotMatch(js, /updateReceiptSearchMask|scheduleReceiptSearchMask|so-receipt-search-active/);
 });
+
+test('WIP item cards keep output totals and source actions without listing consumed ingredients',async()=>{
+ const t=runtime();
+ t.data.state.documents=[
+  {id:'production-11111111',period_id:'period',type:'production',start:TEST_TODAY,end:TEST_TODAY,created_at:'2026-11-23T04:22:00Z',postings:[{key:'w:a',name:'Teh O',qty:1200,unit:'ML'},{key:'m:a',name:'Bahan terpakai',qty:-20,unit:'GR'}]},
+  {id:'production-22222222',period_id:'period',type:'production',start:TEST_TODAY,end:TEST_TODAY,created_at:'2026-11-23T05:00:00Z',postings:[{key:'w:a',name:'Teh O',qty:600,unit:'ML'}]}
+ ];
+ await t.ui.open('production');
+ const history=t.page.innerHTML.slice(t.page.innerHTML.indexOf('id="soHistory"'),t.page.innerHTML.indexOf('<section class="so-layout-table"'));
+ assert.match(history,/1\.800 ML/);
+ assert.match(history,/2x produksi/);
+ assert.match(history,/No\. 11111111 · 11\.22 · 1\.200 ML/);
+ assert.match(history,/No\. 22222222 · 12\.00 · 600 ML/);
+ assert.doesNotMatch(history,/Bahan terpakai/);
+ assert.equal((history.match(/data-so-action="edit"/g)||[]).length,2);
+ assert.match(history,/data-lucide="pencil"/);
+ await t.click('edit',{soId:'production-11111111'});
+ assert.equal(t.draft('production').id,'production-11111111');
+});

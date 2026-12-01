@@ -139,3 +139,12 @@ Pilihan kategori Pengeluaran menggunakan dropdown web di dekat kolom pada HP dan
 ## Stabilitas form Pengeluaran (14 November 2026)
 
 Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran memperbarui bagian form terkait tanpa membangun ulang halaman atau kartu form. Dialog pilihan satuan/tujuan di HP juga tidak membangun ulang halaman ketika dibuka atau dipilih. Draft tetap disimpan dengan mekanisme yang ada; jika penyimpanan gagal, halaman menampilkan kesalahan menggunakan alur sebelumnya. Tidak ada perubahan akses, database, RPC, RLS atau perhitungan. Tes otomatis memeriksa bagian yang diperbarui, isi draft dan tidak ada transaksi baru; pengujian visual browser masih diperlukan.
+
+## Kartu riwayat Produksi WIP dan Pengeluaran — 1 Desember 2026
+
+- **Perilaku yang disengaja:** mengikuti referensi Riwayat Barang Masuk: kelompok tanggal lime, kartu item, jumlah di kanan, nomor transaksi/jam Jakarta, dan aksi di bawah. Pengeluaran tetap dikelompokkan berdasarkan kategori; jumlah keluar ditandai minus, hasil WIP ditandai plus. Item berulang tetap dijumlahkan per tanggal/satuan, dengan rincian tiap transaksi dan jumlah produksi tetap tersedia.
+- **Batas keamanan:** Edit/Batalkan tetap mengikuti bulan dan status periode. Pembatalan tetap untuk seluruh transaksi dan melalui konfirmasi yang sudah ada; transaksi ditutup dan transaksi masuk dari Move tidak mendapat akses edit baru.
+- **Implementasi:** `assets/js/stock-opname-ui.js` memakai rincian item bersama; `assets/css/style.css` membagikan gaya kartu riwayat yang sudah ada; versi aset di `index.html` diperbarui. Tidak ada perubahan database, RLS, RPC, autentikasi, kunci penyimpanan, atau perhitungan stok.
+- **Keterbatasan:** waktu tidak ditampilkan pada catatan lama tanpa `created_at`. Uji visual browser belum tersedia di lingkungan ini karena executable Chromium tidak terpasang.
+- **Risiko yang diperiksa:** pengelompokan hasil WIP tidak memasukkan bahan yang dipakai; tiap tombol tetap memakai ID transaksi asal. Pengeluaran dan penyesuaian masuk tetap dibedakan.
+- **Verifikasi:** seluruh 200 tes lulus, termasuk jumlah hasil gabungan, rincian transaksi, dan target Edit. Perubahan disiapkan melalui PR; belum digabung atau diterapkan.
