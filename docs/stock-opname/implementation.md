@@ -164,3 +164,11 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - Perubahan ada di `assets/js/stock-opname-ui.js` dan `assets/css/style.css`. Versi kedua aset dinaikkan di `index.html` agar browser memuat perbaikan.
 - Cakupan perubahan hanya tampilan Pengeluaran. Hak akses, autentikasi, database, RPC, kunci draft, dan alur simpan transaksi mengikuti implementasi yang berlaku.
 - `tests/stock-opname-ui.test.js` memeriksa panel hasil kosong sebelum pencarian dan setelah kata kunci dihapus. Tes yang sudah ada mencakup kategori, pilihan barang dan WIP, draft, serta Move. Status PR dan deploy dicatat di GitHub.
+
+## Indikator simpan Stock Opname — 2 Desember 2026
+
+- Dialog menampilkan status simpan setelah pengguna mengonfirmasi. Dialog mengunci klik ulang dan menunggu hasil server. Jika gagal, form dan draft tetap bisa dipakai untuk mencoba lagi. Konfirmasi tambahan Sales tetap diwajibkan pada rentang bertumpuk.
+- `assets/js/stock-opname-ui.js` dan `assets/css/style.css` memakai indikator yang sama untuk transaksi baru, edit, batal, penyesuaian Move dan perubahan periode. Gerakan spinner mengikuti preferensi perangkat. Halaman dirender sekali per pembaruan, dan pencocokan kunci katalog memakai Set.
+- Barang Masuk baru melewati pemuatan ulang Master Barang jika barang terkait tidak mempunyai invoice baru atau riwayat invoice aktif. Jika harga mungkin berubah, dialog menunjukkan tahap pemuatan Master Barang setelah server menyimpan transaksi.
+- Hak akses, autentikasi, RPC, database, dan kunci draft mengikuti implementasi sebelumnya. Optimasi ini memangkas pekerjaan browser. Waktu RPC produksi masih bergantung pada antrean dan pemrosesan server.
+- Verifikasi mencakup 212 tes Node serta Chromium pada 360, 412, dan 1024 piksel dengan jaringan sintetis tertahan dan gagal. Status PR dan deploy dicatat di GitHub.
