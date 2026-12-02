@@ -376,21 +376,20 @@
   return '<section class="so-panel so-form"><header class="so-form-head"><h2>'+e(labels[k])+'</h2></header>'+(expense?'<div data-so-expense-toolbar>'+toolbar+'</div>':toolbar)+(expense?expenseSearch:'')+excelActions+menuSearch+(expense?'<div data-so-expense-rows>'+ledger+'</div>':ledger)+(isCount?'':transactionDateNotice(form.end))+'<footer class="so-form-footer">'+draftIndicator()+'<div class="so-actions">'+button('Simpan Draft','draft')+button('Tutup Form','cancel')+button(isCount?'Konfirmasi':'Simpan Transaksi','submit',k==='close'?'id="soCountConfirm"':'',true)+'</div></footer>'+historyHTML()+'</section>';
  }
  function receiptItemHTML(selected){
-  const v=selected?(form.counts[selected.key]||{}):{},units=selected?.units||[];
+  const v=form.counts[selected.key]||{},units=selected.units||[];
   const unitOptions=units.map(u=>'<button type="button" data-so-action="unit-option" data-so-key="'+e(selected.key)+'" data-so-value="'+e(u.unit)+'" aria-pressed="'+(u.unit===(v.unit||selected.unit))+'">'+e(u.unit)+'</button>').join('');
-  const unitControl=selected?'<div class="so-receipt-unit-control"><details class="so-unit-dropdown" data-so-unit-key="'+e(selected.key)+'"><summary aria-label="Satuan dasar '+e(selected.name)+'"><span>'+e(v.unit||selected.unit)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-unit-options">'+unitOptions+'</div></details></div>':'<button type="button" class="so-receipt-unit-placeholder" disabled>Pilih satuan</button>';
-  const selectedHead=selected?'<div class="so-receipt-extra-head"><strong>'+e(selected.name)+'</strong>'+button('Hapus','receipt-remove','data-so-item-key="'+e(selected.key)+'" aria-label="Hapus '+e(selected.name)+'"')+'</div>':'';
-  const quantity='<label class="so-receipt-reference-field flt"><span class="flt-label">Jumlah</span><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(selected?.key||'')+'" data-so-prop="qty" aria-label="Jumlah Barang Masuk '+e(selected?.name||'')+'" value="'+e(v.qty??'')+'" placeholder=" " '+(!selected||selected.error?'disabled':'')+'></label>';
+  const unitControl='<div class="so-receipt-unit-control"><details class="so-unit-dropdown" data-so-unit-key="'+e(selected.key)+'"><summary aria-label="Satuan dasar '+e(selected.name)+'"><span>'+e(v.unit||selected.unit)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-unit-options">'+unitOptions+'</div></details></div>';
+  const selectedHead='<div class="so-receipt-extra-head"><strong>'+e(selected.name)+'</strong>'+button('Hapus','receipt-remove','data-so-item-key="'+e(selected.key)+'" aria-label="Hapus '+e(selected.name)+'"')+'</div>';
+  const quantity='<label class="so-receipt-reference-field flt"><span class="flt-label">Jumlah</span><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(selected.key)+'" data-so-prop="qty" aria-label="Jumlah Barang Masuk '+e(selected.name)+'" value="'+e(v.qty??'')+'" placeholder=" " '+(selected.error?'disabled':'')+'></label>';
   const unit='<div class="so-receipt-reference-field flt flt--static"><span class="flt-label">Satuan</span>'+unitControl+'</div>';
-  const invoice='<label class="so-receipt-reference-field so-receipt-invoice-field flt"><span class="flt-label">Total invoice (opsional)</span><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(selected?.key||'')+'" data-so-prop="invoice_total" aria-label="Harga invoice total (opsional) '+e(selected?.name||'')+'" value="'+e(v.invoice_total??'')+'" placeholder=" " '+(!selected||selected.error?'disabled':'')+'></label>';
+  const invoice='<label class="so-receipt-reference-field so-receipt-invoice-field flt"><span class="flt-label">Total invoice (opsional)</span><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(selected.key)+'" data-so-prop="invoice_total" aria-label="Harga invoice total (opsional) '+e(selected.name)+'" value="'+e(v.invoice_total??'')+'" placeholder=" " '+(selected.error?'disabled':'')+'></label>';
   return '<article class="so-receipt-extra-item">'+selectedHead+'<div class="so-receipt-details-grid"><div class="so-receipt-quantity-unit-grid">'+quantity+unit+'</div>'+invoice+'</div></article>';
  }
  function receiptFormHTML(rows,dateButton){
   const receiptSearch='<div class="so-receipt-reference-field so-receipt-search'+(receiptQuery.trim()?' has-results':'')+'"><div class="so-receipt-search-input-wrap flt"><label class="flt-label" for="soReceiptSearch">Cari nama barang...</label><input id="soReceiptSearch" type="search" data-so-receipt-search placeholder=" " aria-label="Cari nama barang" autocomplete="off" aria-controls="soReceiptResults" value="'+e(receiptQuery)+'"></div><div class="so-receipt-search-results" id="soReceiptResults" data-so-receipt-results role="group" aria-label="Hasil pencarian barang">'+receiptSuggestions(receiptQuery)+'</div></div>';
   const date='<label class="so-receipt-reference-field flt flt--static"><span class="flt-label">Tanggal diterima</span>'+dateButton('end','Pilih tanggal diterima')+'</label>';
-  const note='<label class="so-receipt-reference-field so-receipt-note-field flt"><span class="flt-label">Catatan / nomor invoice</span><input type="text" data-so-field="note" aria-label="Catatan atau nomor invoice" value="'+e(form.note||'')+'" placeholder=" "></label>';
   const icon='<span class="so-receipt-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.3 7.6 7.7 4.3 7.7-4.3M12 12v9"/><path d="M8.5 5 16 9.2v5.3"/></svg></span>';
-  return '<section class="so-panel so-form so-receipt-reference-form" data-so-receipt-form="true"><header class="so-form-head so-receipt-reference-head">'+icon+'<h2>Catat Barang Masuk</h2></header><div class="so-receipt-reference-fields"><div class="so-receipt-meta">'+date+note+'</div>'+receiptSearch+(rows.length?rows.map(receiptItemHTML).join(''):receiptItemHTML(null))+'</div>'+transactionDateNotice(form.end)+'<footer class="so-form-footer so-receipt-reference-footer">'+draftIndicator()+'<div class="so-actions"><button type="button" data-so-action="cancel" class="so-receipt-cancel">Tutup Form</button>'+button('Simpan Barang Masuk','submit','',true)+'</div></footer>'+historyHTML()+'</section>';
+  return '<section class="so-panel so-form so-receipt-reference-form" data-so-receipt-form="true"><header class="so-form-head so-receipt-reference-head">'+icon+'<h2>Catat Barang Masuk</h2></header><div class="so-receipt-reference-fields"><div class="so-receipt-meta">'+date+receiptSearch+'</div>'+rows.map(receiptItemHTML).join('')+'</div>'+transactionDateNotice(form.end)+'<footer class="so-form-footer so-receipt-reference-footer">'+draftIndicator()+'<div class="so-actions"><button type="button" data-so-action="cancel" class="so-receipt-cancel">Tutup Form</button>'+button('Simpan Barang Masuk','submit','',true)+'</div></footer>'+historyHTML()+'</section>';
  }
  function updateExpenseParts(part){
   const current=page()?.querySelector?.('.so-form');
@@ -873,15 +872,13 @@ ${transactionActions}
     if(name==='receipt-add'&&form?.kind==='receipt'){
      const key=el.dataset.soItemKey,row=catalog().find(r=>r.key===key&&r.key.startsWith('m:')&&!r.error);
      if(row&&!receiptItems().includes(key)){
-      const first=!receiptItems().length;
       receiptItems().unshift(key);
       form.counts[key]={...form.counts[key],unit:form.counts[key]?.unit||row.unit};
       form.touched=true;snapshot();receiptQuery='';
-      const fields=page()?.querySelector('.so-receipt-reference-fields'),search=fields?.querySelector('.so-receipt-search');
+      const meta=page()?.querySelector('.so-receipt-meta'),search=meta?.querySelector('.so-receipt-search');
       if(draftSaved&&search){
-       if(first)fields.querySelector('.so-receipt-extra-item')?.remove();
-       search.insertAdjacentHTML('afterend','<div class="so-receipt-reveal"><div>'+receiptItemHTML(row)+'</div></div>');
-       const reveal=search.nextElementSibling;
+       meta.insertAdjacentHTML('afterend','<div class="so-receipt-reveal"><div>'+receiptItemHTML(row)+'</div></div>');
+       const reveal=meta.nextElementSibling;
        const searchInput=search.querySelector('[data-so-receipt-search]'),restoreFocus=document.activeElement===el;
        searchInput.value='';
        search.querySelector('[data-so-receipt-results]').innerHTML='';
