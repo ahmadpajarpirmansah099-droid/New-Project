@@ -190,6 +190,6 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 
 ## Pemberitahuan di atas form Stock Opname — 3 Desember 2026
 
-- Form Barang Masuk membuka draft secara otomatis tanpa pemberitahuan di atas form. Tombol Pulihkan Draft tetap memberi umpan balik. Tanggal draft baru dan draft edit mengikuti aturan sebelumnya.
+- Semua form Stock Opname membuka draft secara otomatis tanpa pemberitahuan di atas form. Tombol Pulihkan Draft tetap memberi umpan balik. Tanggal dan isi draft mengikuti aturan sebelumnya.
 - Stok sistem minus ditandai merah pada angkanya di tabel. Peringatan periode yang perlu dikoreksi dan pesan kegagalan tetap tersedia.
 - Perubahan ada di `assets/js/stock-opname-ui.js` tanpa migrasi atau perubahan cara penyimpanan. Tes regresi di `tests/stock-opname-ui.test.js` memeriksa tanggal pemulihan draft dan penanda stok minus.

@@ -268,6 +268,7 @@ test('switching forms retains each local draft and restores the selected form', 
   assert.equal(t.draft('expense').counts['m:a'].qty, '9');
   await t.ui.open('expense');
   assert.equal(t.page.innerHTML.includes('value="9"'), true);
+  assert.doesNotMatch(t.page.innerHTML, /Draft Pengeluaran dipulihkan/);
   t.confirm(true); await t.click('submit');
   assert.equal(t.writes[0].input.type, 'expense');
   assert.equal(t.writes[0].input.category, 'Waste');
@@ -303,7 +304,7 @@ test('reopened opname restores saved physical counts behind an empty local draft
   assert.equal(t.draft('close').counts['m:a'].qty, '5781');
   assert.equal(t.draft('close').counts['w:a'].qty, '0');
   assert.equal(t.draft('close').end, '2026-11-08');
-  assert.match(t.page.innerHTML, /kolom yang kosong diisi dari stok fisik opname tersimpan/);
+  assert.doesNotMatch(t.page.innerHTML, /Draft Stock Opname dipulihkan/);
 });
 
 test('correction draft keeps edited counts and fills blank items from saved opname', async () => {
@@ -665,7 +666,7 @@ test('restored WIP draft defaults to today, retains quantities, and still blocks
   await t.ui.open('production');
   assert.equal(t.draft('production').end,TEST_TODAY);
   assert.equal(t.draft('production').counts['w:a'].qty,'1');
-  assert.match(t.page.innerHTML,/tanggal diatur ke hari ini/);
+  assert.doesNotMatch(t.page.innerHTML,/Draft Produksi WIP dipulihkan/);
   t.input({soField:'end'},'2026-10-23');
   t.ui.render();
   assert.match(t.page.innerHTML,/Tanggal 23 Oktober 2026 berada di bulan yang sudah ditutup/);

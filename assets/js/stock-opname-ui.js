@@ -251,8 +251,7 @@
   if(existing&&saved?.id!==existing)service.clearDraft(kind);
   if(saved&&(!existing||saved.id===existing)){
    form=saved;draftSaved=true;const recovered=restoreCorrectionCounts(form);
-   if(kind==='receipt')notice='';
-   else notice=recovered?'Draft Stock Opname dipulihkan; kolom yang kosong diisi dari stok fisik opname tersimpan. Periksa sebelum menyelesaikan.':kind==='production'&&!form.id?'Draft Produksi WIP dipulihkan; tanggal diatur ke hari ini. Periksa tanggal produksi sebelum menyimpan.':'Draft '+labels[kind]+' dipulihkan. Lanjutkan isian.';
+   notice='';
    if(kind==='initial'&&period()?.status==='opening_pending')form.start=form.end=period().start;
    // Keep recorded transaction dates when editing; new receipt and production drafts start today.
    if(kind==='receipt'&&!form.id)form.end=today();
