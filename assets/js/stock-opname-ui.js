@@ -274,7 +274,7 @@
  }
  function expenseSuggestions(query){
   const term=query.trim().toLocaleLowerCase('id-ID');
-  if(!term)return '<p>Ketik nama barang atau WIP untuk mencari.</p>';
+  if(!term)return '';
   const selected=expenseItems();
   const matches=catalog().filter(r=>/^[mw]:/.test(r.key)&&!selected.includes(r.key)&&String(r.name||'').toLocaleLowerCase('id-ID').includes(term)).sort((a,b)=>a.name.localeCompare(b.name,'id')).slice(0,8);
   if(!matches.length)return '<p>Tidak ada barang atau WIP yang cocok, atau sudah dipilih.</p>';
@@ -371,7 +371,11 @@
   for(const selector of selectors){const old=current.querySelector(selector),replacement=next.querySelector(selector);if(!old||!replacement){render();return;}old.innerHTML=replacement.innerHTML;}
   if(part==='expense-add'||part==='expense-remove'){
    const input=current.querySelector('[data-so-expense-search]'),results=current.querySelector('[data-so-expense-results]');
-   if(input)input.value=expenseQuery;if(results)results.innerHTML=expenseSuggestions(expenseQuery);
+   if(input){
+    input.value=expenseQuery;
+    input.closest?.('.so-receipt-search')?.classList.toggle('has-results',!!expenseQuery.trim());
+   }
+   if(results)results.innerHTML=expenseSuggestions(expenseQuery);
   }
  }
  function historyDates(items,dateOf){

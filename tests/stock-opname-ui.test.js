@@ -1153,12 +1153,14 @@ test('feature history is isolated and switching forms preserves each local draft
 test('Pengeluaran search results become visible while typing and redundant notices are omitted', async () => {
  const t=runtime(); await t.ui.open('expense');
  assert.doesNotMatch(t.page.innerHTML,/Belum ada barang dipilih/);
+ assert.match(t.page.innerHTML,/data-so-expense-results[^>]*><\/div>/);
  assert.match(t.page.innerHTML,/id="soDraftStatus"/);
  t.input({soExpenseSearch:''},'su');
  assert.equal(t.expenseSearchVisible(),true);
  assert.match(t.searchResults.innerHTML,/data-so-item-key="m:a"/);
  t.input({soExpenseSearch:''},'');
  assert.equal(t.expenseSearchVisible(),false);
+ assert.equal(t.searchResults.innerHTML,'');
 });
 
 test('Pengeluaran searches and selects materials and WIP one by one', async () => {
