@@ -1466,6 +1466,101 @@ test('Sales form accepts a date range contained within one calendar month', asyn
   assert.equal(t.writes[0].input.end, '2026-11-20');
 });
 
+test('Stock Opname opens the Jakarta calendar month even when an older correction is still open', async () => {
+  const t = runtime();
+  t.data.month = '2026-10';
+  t.data.state.periods.unshift({ id: 'oct', start: '2026-10-01', status: 'reopened', opening: {} });
+  t.data.state.periods[1].opening_source = 'provisional';
+  t.ui.show();
+  assert.match(t.page.innerHTML, /so-month-name">November 2026/);
+  assert.match(t.page.innerHTML, /Lanjutkan Koreksi Oktober 2026/);
+  assert.match(t.page.innerHTML, /data-so-kind="production"/);
+  await t.click('month-prev');
+  await t.click('refresh');
+  assert.match(t.page.innerHTML, /so-month-name">Oktober 2026/);
+  t.ui.show();
+  assert.match(t.page.innerHTML, /so-month-name">November 2026/);
+  await t.ui.open('production');
+  t.input({ soKey: 'w:a', soProp: 'qty' }, '2');
+  await t.click('submit');
+  assert.equal(t.writes[0].input.end, TEST_TODAY);
+});
+
+test('count drafts survive switching months and can be restored in their own period', async () => {
+  const t = runtime();
+  t.data.state.periods.unshift({ id: 'oct', start: '2026-10-01', status: 'reopened', opening: {} });
+  await t.click('month-prev');
+  await t.ui.open('close');
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '48');
+  await t.click('month-next');
+  t.confirm(false);
+  assert.equal(await t.ui.open('close'), false);
+  assert.equal(t.draft('close').counts['m:a'].qty, '48');
+  await t.click('restore');
+  assert.match(t.page.innerHTML, /so-month-name">Oktober 2026/);
+  assert.match(t.page.innerHTML, /data-so-key="m:a"[^>]*value="48"/);
+});
+
+test('an open count cannot close a provisional month while its predecessor is being corrected', async () => {
+  const t = runtime();
+  t.data.state.periods.unshift({ id: 'oct', start: '2026-10-01', status: 'closed', opening: {} });
+  await t.ui.open('close');
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '12');
+  t.input({ soKey: 'w:a', soProp: 'qty' }, '0');
+  t.data.state.periods[0].status = 'reopened';
+  t.data.state.periods[1].opening_source = 'provisional';
+  await t.click('submit');
+  assert.equal(t.writes.length, 0);
+  assert.match(t.page.innerHTML, /Selesaikan koreksi Oktober 2026 sebelum menutup November 2026/);
+  assert.equal(t.draft('close').counts['w:a'].qty, '0');
+});
+
+test('Barang Masuk saves to an active transaction month even when an older closed month is displayed', async () => {
+  const t = runtime();
+  t.data.state.periods.unshift({ id: 'oct', start: '2026-10-01', status: 'closed', opening: {} });
+  await t.click('month-prev');
+  await t.ui.open('receipt');
+  await t.click('receipt-add', { soItemKey: 'm:a' });
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '4');
+  t.input({ soField: 'end' }, '2026-10-29');
+  t.ui.render();
+  assert.match(t.page.innerHTML, /29 Oktober 2026 berada di bulan yang sudah ditutup/);
+  await t.click('submit');
+  assert.equal(t.writes.length, 0);
+  t.input({ soField: 'end' }, TEST_TODAY);
+  await t.click('submit');
+  assert.equal(t.writes[0].input.end, TEST_TODAY);
+  assert.match(t.page.innerHTML, /so-month-name">November 2026/);
+});
+
+test('closing an initial period started mid-month sends the calendar month key', async () => {
+  const t = runtime();
+  t.data.state.periods[0].start = '2026-11-08';
+  await t.ui.open('close');
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '12');
+  t.input({ soKey: 'w:a', soProp: 'qty' }, '0');
+  await t.click('submit');
+  assert.equal(t.writes[0].input.month, '2026-11-01');
+});
+
+test('history resumes an existing edit draft and hides actions on an adjusted Move', async () => {
+  const t = runtime();
+  const base = { period_id: 'period', type: 'expense', category: 'Move', start: TEST_TODAY, end: TEST_TODAY };
+  t.data.state.documents = [
+    { ...base, id: 'move-original', postings: [{ key: 'm:a', name: 'Susu', unit: 'ML', qty: -10 }] },
+    { ...base, id: 'move-adjustment', type: 'adjustment', adjusts: 'move-original', postings: [{ key: 'm:a', name: 'Susu', unit: 'ML', qty: 10 }] },
+    { ...base, id: 'waste-edit', category: 'Waste', lines: [{ key: 'm:a', qty: 5, unit: 'ML' }], postings: [{ key: 'm:a', name: 'Susu', unit: 'ML', qty: -5 }] }
+  ];
+  await t.ui.open('expense');
+  assert.doesNotMatch(t.page.innerHTML, /data-so-id="move-original"/);
+  await t.click('edit', { soId: 'waste-edit' });
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '7');
+  await t.click('cancel');
+  await t.ui.open('expense');
+  await t.click('edit', { soId: 'waste-edit' });
+  assert.equal(t.draft('expense').counts['m:a'].qty, '7');
+});
+
 test('Stock Opname notices stay compact and do not render as large colored cards', () => {
   const css = contentsOfStockOpnameStyles();
   assert.match(css, /\.so-notice\s*\{[^}]*padding:\s*0;[^}]*background:\s*transparent;[^}]*border:\s*0;/);

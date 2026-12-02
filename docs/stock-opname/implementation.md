@@ -1,5 +1,14 @@
 # Implementation and rollout
 
+## Bulan awal dan validasi transaksi — 2 Desember 2026
+
+- **Perilaku yang disengaja** Saat halaman dibuka, Stock Opname mengutamakan bulan berjalan menurut waktu Jakarta. Jika bulan itu sudah selesai dan periode berikutnya tersedia, halaman membuka periode berikutnya. Panah tetap membuka bulan historis, dan Muat Ulang mempertahankan pilihan manual. Setelah simpan, tabel mengikuti bulan transaksi yang tercatat.
+- **Batas keamanan** Perubahan pada frontend. Hak akses, aturan server, RLS, dan data Supabase tetap berlaku. Penutupan bulan dengan Stock Awal sementara meminta pengguna menyelesaikan koreksi bulan sebelumnya. Transaksi tetap tersedia pada periode aktif.
+- **Implementasi** `assets/js/stock-opname-ui.js` memilih periode dan memvalidasi status menurut tanggal transaksi. `assets/js/app.js` memanggil pemilihan bulan saat halaman dibuka. `index.html` memperbarui versi aset. Konfirmasi tutup dan buka ulang mengirim tanggal awal bulan sebagai identitas periode, termasuk ketika Stock Awal pertama diisi di tengah bulan.
+- **Draft dan riwayat** Draft hitung untuk bulan yang masih terbuka dapat dipulihkan ke bulan asal. Menggantinya dengan draft bulan lain memerlukan konfirmasi. Membuka edit transaksi yang sama melanjutkan draft. Riwayat Move menyembunyikan aksi yang sudah dikunci oleh penyesuaian.
+- **Keterbatasan** Jika periode bulan berjalan belum dibuat, tampilan menggunakan periode yang tersedia sampai alur penutupan atau transaksi membuat bulan baru. Draft hitung tetap satu per divisi di perangkat. Uji perangkat admin setelah deploy masih diperlukan.
+- **Verifikasi** Pemeriksaan baca saja pada Lazy Jennie · Bar menemukan November `reopened` dan Desember `active` dengan Stock Awal `provisional`. Tes frontend mencakup pemilihan periode, pergantian bulan, status tanggal transaksi, draft, dan Move. Perubahan dikirim lewat PR, belum diterapkan saat catatan ini dibuat.
+
 ## Tanggal draft transaksi dari bulan selesai — 1 Desember 2026
 
 - Saat form Produksi WIP baru dibuka, tanggal awalnya hari ini menurut Asia/Jakarta. Membuka ulang draft Produksi WIP yang belum tercatat juga mengatur tanggal ke hari ini dan memberitahu pengguna agar memeriksa tanggal produksi sebenarnya. Jumlah draft tetap ada; edit transaksi tercatat tidak mengubah tanggal aslinya.

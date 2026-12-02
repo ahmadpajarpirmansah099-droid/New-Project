@@ -288,7 +288,10 @@ function go(page) {
   if (window.MasterDataUI && page === 'master-items') window.MasterDataUI.renderPage(page);
   if (window.WipUI && page === 'wips') window.WipUI.renderPage(page);
   if (window.MenuUI && page === 'menus') window.MenuUI.renderPage(page);
-  if (page === 'stock-opname') window.StockOpnameUI?.render();
+  if (page === 'stock-opname') {
+    if (previousPage === page) window.StockOpnameUI?.render();
+    else window.StockOpnameUI?.show();
+  }
   window.scrollTo({ top: 0, behavior: 'auto' });
 
 }
