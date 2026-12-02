@@ -1291,6 +1291,25 @@ test('legacy expense drafts restore pre-existing materials and WIP', async () =>
  assert.match(t.page.innerHTML,/aria-label="Pengeluaran Susu" value="7"/);
  assert.match(t.page.innerHTML,/aria-label="Pengeluaran WIP" value="0"/);
  await t.click('submit'); assert.equal(t.writes[0].input.lines[0].qty,'7');
+ assert.equal(t.writes[0].input.end,'2026-11-01');
+});
+
+test('opening Pengeluaran with an untouched draft uses the current Jakarta date', async () => {
+ const t=runtime();
+ t.seedDraft({kind:'expense',request:'draft',counts:{},mapping:{},category:'Waste',start:TEST_YESTERDAY,end:TEST_YESTERDAY,touched:false});
+ await t.ui.open('expense');
+ assert.equal(t.draft('expense').start,TEST_TODAY);
+ assert.equal(t.draft('expense').end,TEST_TODAY);
+ assert.match(t.page.innerHTML,/data-so-field="end"[^>]*><span>23 November 2026<\/span>/);
+ assert.equal(t.writes.length,0);
+});
+
+test('opening Pengeluaran preserves an intentionally selected date without item quantities', async () => {
+ const t=runtime();
+ t.seedDraft({kind:'expense',request:'draft',counts:{},mapping:{},category:'Waste',start:TEST_TODAY,end:TEST_YESTERDAY,touched:true});
+ await t.ui.open('expense');
+ assert.match(t.page.innerHTML,/data-so-field="end"[^>]*><span>22 November 2026<\/span>/);
+ assert.equal(t.draft('expense').end,TEST_YESTERDAY);
 });
 
 test('removing an expense item clears only its draft values and Move mapping', async () => {

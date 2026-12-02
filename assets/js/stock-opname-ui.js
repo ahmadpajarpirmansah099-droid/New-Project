@@ -253,10 +253,13 @@
    form=saved;draftSaved=true;const recovered=restoreCorrectionCounts(form);
    notice='';
    if(kind==='initial'&&period()?.status==='opening_pending')form.start=form.end=period().start;
-   // Keep recorded transaction dates when editing; new receipt and production drafts start today.
-   if(kind==='receipt'&&!form.id)form.end=today();
-   if(kind==='production'&&!form.id)form.end=today();
-   if(recovered||['receipt','production'].includes(kind)&&!form.id)snapshot();
+   // An untouched expense draft can exist even when the user only opened the form.
+   const useToday=!form.id&&(['receipt','production'].includes(kind)||kind==='expense'&&!hasDraftContent(form));
+   if(useToday){
+    form.end=today();
+    if(kind==='expense')form.start=form.end;
+   }
+   if(recovered||useToday)snapshot();
    if(form.target)targetRows=await service.targetCatalog(form.target);
    if(kind==='close')selectedMonth=monthOf(period());
    historyKind=kind;historyLimit=1;render();return true;
