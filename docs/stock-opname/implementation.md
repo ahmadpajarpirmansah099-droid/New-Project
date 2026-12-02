@@ -180,3 +180,9 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - Barang Masuk baru melewati pemuatan ulang Master Barang jika barang terkait tidak mempunyai invoice baru atau riwayat invoice aktif. Jika harga mungkin berubah, dialog menunjukkan tahap pemuatan Master Barang setelah server menyimpan transaksi.
 - Hak akses, autentikasi, RPC, database, dan kunci draft mengikuti implementasi sebelumnya. Optimasi ini memangkas pekerjaan browser. Waktu RPC produksi masih bergantung pada antrean dan pemrosesan server.
 - Verifikasi mencakup 212 tes Node serta Chromium pada 360, 412, dan 1024 piksel dengan jaringan sintetis tertahan dan gagal. Status PR dan deploy dicatat di GitHub.
+
+## Timeout pembatalan Produksi WIP — 2 Desember 2026
+
+- Log produksi menunjukkan timeout pada penghitungan Stock Awal dan saldo sewaktu RPC simpan berjalan. Pada periode yang hitung fisik bulan sebelumnya selesai sebelum periode aktif, pemanggil kini meneruskan daftar periode dan transaksi secara terpisah sehingga riwayat lengkap tidak perlu digabung sebelum membaca Stock Awal. Hitung fisik yang terlambat tetap dinormalisasi.
+- Perhitungan saldo pada respons RPC memakai dokumen ringkas yang sudah dibangun. Nomor periode, tanggal, jumlah, dan status batal masih sama. Migrasi tidak mengubah isi riwayat, hak akses transaksi, revisi, atau batas waktu server.
+- Tes SQL memverifikasi pembatalan WIP, pemulihan saldo bahan dan hasil WIP, riwayat, serta percobaan ulang untuk hitung tepat waktu dan terlambat. Pada 435 dokumen sintetis, median enam percobaan lokal berubah dari 79,5 ke 66 ms dan dari 109,5 ke 89 ms. Pengaruh pada timeout dan durasi produksi belum diukur.
