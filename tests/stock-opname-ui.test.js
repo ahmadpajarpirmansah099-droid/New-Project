@@ -39,7 +39,7 @@ function runtime() {
   const searchContainerClasses = new Set();
   const searchContainer = { classList: { toggle(name, force) { if (force) searchContainerClasses.add(name); else searchContainerClasses.delete(name); }, contains(name) { return searchContainerClasses.has(name); } }, querySelector: () => searchResults };
   const drafts = {}, letHolder = { active: null };
-  let allowConfirm = true, storageFails = false, writeFails = false;
+  let allowConfirm = true, storageFails = false, writeFails = false, clearDraftFails = false;
   const data = {
     state: { periods: [{ id: 'period', start: '2026-11-01', status: 'active', opening: {} }], documents: [] },
     catalog: [
@@ -80,7 +80,7 @@ function runtime() {
       async targetCatalog() { return [{key:'m:destination',name:'Susu tujuan',unit:'ML'}]; },
       saveDraft(value) { if (storageFails) throw Error('Quota exceeded'); drafts[value.kind] = copy(value); letHolder.active = value.kind; },
       loadDraft: kind => { const value = drafts[kind || letHolder.active]; return value && copy(value); },
-      clearDraft(kind) { if (kind) delete drafts[kind]; else for (const key of Object.keys(drafts)) delete drafts[key]; if (!kind || letHolder.active === kind) letHolder.active = Object.keys(drafts).at(-1) || null; },
+      clearDraft(kind) { if (clearDraftFails) throw Error('Storage unavailable'); if (kind) delete drafts[kind]; else for (const key of Object.keys(drafts)) delete drafts[key]; if (!kind || letHolder.active === kind) letHolder.active = Object.keys(drafts).at(-1) || null; },
       async write(action, input, request) {
         writes.push({ action, input: copy(input), request });
         if (writeFails) throw Error('Koneksi terputus');
@@ -114,6 +114,7 @@ function runtime() {
     confirm: value => allowConfirm = value,
     storageFails: value => storageFails = value,
     writeFails: value => writeFails = value,
+    clearDraftFails: value => clearDraftFails = value,
     input(dataset, value) { handlers.input({ target: { dataset, value, parentElement: { querySelector: () => searchResults }, closest: selector => selector === '.so-receipt-search' ? searchContainer : null } }); },
     expenseSearchVisible() { return searchContainer.classList.contains('has-results'); },
     async click(name, dataset = {}) {
@@ -1003,6 +1004,9 @@ test('Stock Opname notifies when Excel is ready, imported, rejected, and saved',
   await t.importFile({});
   assert.deepEqual(t.toasts, ['Template Excel siap diunduh.', 'Hasil Excel siap diunduh.', '2 jumlah masuk ke draft.']);
   assert.equal(t.writes.length, 0);
+  t.setExcel({ exportFile: async () => { throw Error('Download ditolak.'); } });
+  await t.click('excel-form');
+  assert.match(t.toasts.at(-1), /Unduh Excel gagal\. Download ditolak\./);
   t.setExcel({ readFile: async () => { throw Error('Rumus tidak didukung.'); } });
   await t.importFile({});
   assert.match(t.page.innerHTML, /Rumus tidak didukung\./);
@@ -1015,6 +1019,88 @@ test('Stock Opname notifies when Excel is ready, imported, rejected, and saved',
   t.writeFails(false);
   await t.click('submit');
   assert.equal(t.toasts.at(-1), 'Stock Opname selesai dan tersimpan.');
+});
+
+test('Stock Opname confirms saves for each transaction form', async () => {
+  const cases = [
+    ['receipt', 'm:a', 'Barang Masuk'],
+    ['expense', 'm:a', 'Pengeluaran'],
+    ['production', 'w:a', 'Produksi WIP'],
+    ['sales', 's:a', 'Sales']
+  ];
+  for (const [kind, key, label] of cases) {
+    const t = runtime();
+    await t.ui.open(kind);
+    if (kind === 'receipt') await t.click('receipt-add', { soItemKey: key });
+    if (kind === 'expense') await t.click('expense-add', { soItemKey: key });
+    t.input({ soKey: key, soProp: 'qty' }, '2');
+    await t.click('submit');
+    assert.equal(t.writes.length, 1, kind + ' should reach the save RPC');
+    assert.equal(t.toasts.at(-1), label + ' berhasil disimpan.');
+  }
+
+  const initial = runtime();
+  initial.data.state.periods = [];
+  await initial.ui.open('initial');
+  initial.input({ soKey: 'm:a', soProp: 'qty' }, '1');
+  initial.input({ soKey: 'w:a', soProp: 'qty' }, '0');
+  await initial.click('submit');
+  assert.equal(initial.toasts.at(-1), 'Stock Awal berhasil disimpan.');
+
+  const move = runtime();
+  await move.ui.open('expense');
+  await move.click('expense-category', { soValue: 'Move' });
+  await move.click('expense-add', { soItemKey: 'm:a' });
+  move.input({ soField: 'target' }, 'destination');
+  move.input({ soKey: 'm:a', soProp: 'qty' }, '2');
+  await move.click('submit');
+  assert.equal(move.toasts.at(-1), 'Move berhasil disimpan.');
+});
+
+test('Stock Opname confirms cancellation, Move adjustment, and period actions', async () => {
+  const t = runtime();
+  const doc = { id: 'receipt-1', type: 'receipt', start: TEST_TODAY, end: TEST_TODAY, postings: [{ key: 'm:a', name: 'Susu', qty: 2, unit: 'ML' }] };
+  t.data.state.documents.push(doc);
+  await t.click('void', { soId: doc.id });
+  assert.match(t.toasts.at(-1), /Transaksi .* dibatalkan\./);
+
+  t.writeFails(true);
+  await t.click('void', { soId: doc.id });
+  assert.match(t.toasts.at(-1), /Pembatalan transaksi gagal\. Koneksi terputus/);
+  t.writeFails(false);
+
+  const move = { id: 'move-1', type: 'expense', category: 'Move', start: TEST_TODAY, end: TEST_TODAY, postings: [{ key: 'm:a', name: 'Susu', qty: -2, unit: 'ML' }] };
+  t.data.state.documents.push(move);
+  await t.click('adjust', { soId: move.id });
+  assert.equal(t.toasts.at(-1), 'Penyesuaian Move tersimpan. Buat Move baru jika diperlukan.');
+
+  t.data.state.periods[0].status = 'closed';
+  await t.click('reopen');
+  assert.match(t.toasts.at(-1), /Opname dibuka kembali/);
+
+  t.data.state.periods[0].status = 'held';
+  await t.click('reactivate');
+  assert.equal(t.toasts.at(-1), 'Koreksi selesai. Periode Stock Awal berikutnya aktif kembali.');
+
+  t.data.state.periods[0].status = 'closed';
+  await t.click('activate');
+  assert.equal(t.toasts.at(-1), 'Stock Awal dikonfirmasi. Draft transaksi dapat dipulihkan dan disimpan.');
+
+  t.data.state.periods[0].status = 'reopened';
+  await t.click('reset-opening');
+  assert.match(t.toasts.at(-1), /Stock Awal dikosongkan/);
+});
+
+test('Stock Opname reports the committed transaction if local draft cleanup fails', async () => {
+  const t = runtime();
+  await t.ui.open('sales');
+  t.input({ soKey: 's:a', soProp: 'qty' }, '2');
+  t.clearDraftFails(true);
+  await t.click('submit');
+  assert.equal(t.writes.length, 1);
+  assert.match(t.toasts.at(-1), /Sales berhasil disimpan/);
+  assert.match(t.toasts.at(-1), /Draft lama masih tersimpan di perangkat/);
+  assert.doesNotMatch(t.toasts.at(-1), /Gagal menyimpan/);
 });
 
 test('opname template leaves physical counts blank even when the draft is filled', async () => {
