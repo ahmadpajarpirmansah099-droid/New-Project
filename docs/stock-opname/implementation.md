@@ -187,3 +187,9 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - Perhitungan saldo pada respons RPC memakai dokumen ringkas yang sudah dibangun. Nomor periode, tanggal, jumlah, dan status batal masih sama. Migrasi tidak mengubah isi riwayat, hak akses transaksi, revisi, atau batas waktu server.
 - Tes SQL memverifikasi pembatalan WIP, pemulihan saldo bahan dan hasil WIP, riwayat, serta percobaan ulang untuk hitung tepat waktu dan terlambat. Pada 435 dokumen sintetis, median enam percobaan lokal berubah dari 79,5 ke 66 ms dan dari 109,5 ke 89 ms. Pengaruh pada timeout dan durasi produksi belum diukur.
 - Migrasi produksi tercatat sebagai `20261202104150_stock_opname_reduce_write_timeout`. Pembatalan WIP diuji pada data sintetis.
+
+## Pemberitahuan di atas form Stock Opname — 3 Desember 2026
+
+- Form Barang Masuk membuka draft secara otomatis tanpa pemberitahuan di atas form. Tombol Pulihkan Draft tetap memberi umpan balik. Tanggal draft baru dan draft edit mengikuti aturan sebelumnya.
+- Stok sistem minus ditandai merah pada angkanya di tabel. Peringatan periode yang perlu dikoreksi dan pesan kegagalan tetap tersedia.
+- Perubahan ada di `assets/js/stock-opname-ui.js` tanpa migrasi atau perubahan cara penyimpanan. Tes regresi di `tests/stock-opname-ui.test.js` memeriksa tanggal pemulihan draft dan penanda stok minus.

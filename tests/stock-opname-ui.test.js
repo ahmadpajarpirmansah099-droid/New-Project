@@ -220,6 +220,7 @@ test('Barang Masuk cleans restored date values and defaults the received date to
   const expectedLabel = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' }).format(simulatedToday);
   assert.equal(t.draft('receipt').end, expectedToday);
   assert.match(t.page.innerHTML, new RegExp(expectedLabel));
+  assert.doesNotMatch(t.page.innerHTML, /Draft Barang Masuk dipulihkan/);
   assert.equal(t.page.innerHTML.includes('2026|'), false);
 });
 
@@ -229,6 +230,7 @@ test('resuming a Barang Masuk edit draft keeps the original receipt date', async
   await t.ui.open('receipt');
   assert.equal(t.draft('receipt').end, '2026-11-22');
   assert.equal(t.draft('receipt').start, '2026-11-22');
+  assert.doesNotMatch(t.page.innerHTML, /Draft Barang Masuk dipulihkan/);
   await t.click('submit');
   assert.equal(t.writes.length, 1);
   assert.equal(t.writes[0].input.id, 'receipt-old');
@@ -1464,6 +1466,7 @@ test('system stock uses the requested balance formula and colors negative values
   t.data.state.periods[0].opening['m:a'] = 10;
   t.ui.render();
   assert.match(t.page.innerHTML, /data-label="STOK SISTEM"><span class="so-table-negative">-2 ML<\/span>/);
+  assert.doesNotMatch(t.page.innerHTML, /Ada stok sistem minus/);
 });
 
 test('movement table shows only the selected calendar month and starts the next month fresh', async () => {
