@@ -167,8 +167,8 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 
 ## Respons RPC Stock Opname — 2 Desember 2026
 
-- Migrasi `20261202092336_stock_opname_compact_rpc_response.sql` memperkecil respons baca, simpan, dan konfirmasi ulang Stock Awal melalui `private.so_view`. Riwayat dan urutannya tetap lengkap. Riwayat Sales dan ekspor memakai daftar menu serta urutan bahan resep yang tercatat saat transaksi.
+- Migrasi `20261202093152_stock_opname_compact_rpc_response.sql` memperkecil respons baca, simpan, dan konfirmasi ulang Stock Awal melalui `private.so_view`. Riwayat dan urutannya tetap lengkap. Riwayat Sales dan ekspor memakai daftar menu serta urutan bahan resep yang tercatat saat transaksi.
 - Snapshot katalog lengkap masih tersimpan untuk koreksi resep dan harga. Perhitungan, izin, batas divisi, penguncian transaksi, validasi revisi, dan ID percobaan ulang mengikuti mekanisme yang berlaku.
 - Proyeksi baca-saja pada 429 transaksi menghasilkan bagian state 1.837.547 byte dari 9.481.116 byte sebelum kompresi, turun 80,6%. Pada enam pengulangan simpan Pengeluaran sintetis di Postgres lokal, median dari permintaan database sampai hasil diterima berubah dari 453 menjadi 400 ms. Pengukuran eksekusi SQL sendiri bervariasi. Hasil lokal belum mengukur pengaruh antrean produksi atau jaringan HP.
 - Verifikasi Postgres lokal mencakup baca, simpan, edit resep historis, retry, pembatalan, isi ulang Stock Awal, izin divisi, penghitungan bulanan dan dashboard. Suite frontend 209 tes lulus. Satu kasus Move terlambat gagal juga pada skema sebelum migrasi ini, sesuai temuan audit pembaruan saldo awal di tujuan.
-- Perubahan disiapkan sebagai PR dan diuji dengan data sintetis. Uji di Supabase staging dan penerapan produksi masih menunggu lingkungan staging dan review migrasi.
+- Produksi diterapkan sebagai versi Supabase 20261202093152. Verifikasi baca melalui peran admin mengonfirmasi urutan dokumen, rincian Sales, dan data periode. Pengujian staging memakai Postgres lokal dengan data sintetis.
