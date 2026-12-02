@@ -9,7 +9,7 @@
 
 ## 2. Batas keamanan
 
-- Audit Supabase dilakukan dengan query baca saja. Tidak ada perubahan tabel, payload Stock Opname, migrasi, RLS, RPC, akun, atau konfigurasi proyek.
+- Audit Supabase awal dilakukan dengan query baca saja. Setelah user menyetujui point 2, migrasi `20261127101000_guard_master_item_base_unit.sql` diterapkan ke produksi pada 2 Desember 2026. Migrasi memasang trigger validasi satuan dasar dan tidak mengubah payload/data transaksi.
 - Tabel status dan scope Stock Opname memiliki RLS aktif; kebijakan yang terlihat hanya memberi SELECT kepada anggota yang lolos pemeriksaan scope. RPC publik untuk Stock Opname menolak role `anon`; helper memeriksa user login, role admin divisi, keanggotaan workspace/divisi, dan status scope.
 - `private.so_mutate` memakai kunci transaksi bersama, pemeriksaan revision, dan ID permintaan idempoten sebelum menulis. Batas ini dipertahankan.
 
@@ -17,7 +17,7 @@
 
 - `assets/js/stock-opname-ui.js`: toast hasil berhasil/gagal untuk simpan, batal, koreksi Move, perubahan periode, impor/ekspor, pemulihan draft, dan tujuan Move. Pesan simpan membedakan transaksi baru dan edit.
 - `tests/stock-opname-ui.test.js`: regresi untuk toast setiap tipe transaksi, aksi riwayat/periode, kegagalan ekspor, dan kasus draft lokal gagal dibersihkan setelah transaksi berhasil.
-- Tidak ada migrasi database atau perubahan pada autentikasi dan penyimpanan draft.
+- Migrasi database terpisah memasang guard satuan dasar. Tidak ada perubahan pada autentikasi atau penyimpanan draft.
 
 ## 4. Keterbatasan yang diketahui
 
@@ -28,13 +28,13 @@
 ## 5. Risiko yang masih perlu ditindaklanjuti
 
 - **Tinggi — saldo tujuan Move:** fungsi produksi `private.so_mutate` belum memuat perbaikan jalur `periods` untuk pembaruan saldo awal divisi tujuan. Migrasi sumber `20261127100000_stock_opname_move_target_opening_path.sql` sudah ada di repo; pengujian langsung atas transaksi Move lintas divisi belum dilakukan.
-- **Tinggi — satuan dasar barang:** trigger `guard_master_item_base_unit` belum ditemukan pada database produksi, meskipun migrasi `20261127101000_guard_master_item_base_unit.sql` ada di repo. Perubahan satuan dasar barang yang sudah memiliki riwayat stok berisiko mengubah arti angka historis.
+- **Ditangani — satuan dasar barang:** trigger `guard_master_item_base_unit` terpasang dan aktif di produksi. Ia menolak perubahan satuan dasar jika item sudah direferensikan oleh state/periode/dokumen Stock Opname, dengan kunci transaksi untuk mencegah race saat menulis.
 - **Sedang — harga invoice:** fungsi produksi `private.so_mutate` belum memuat baseline harga invoice dari `20261126120000_stock_opname_invoice_price_baseline.sql`. Edit atau pembatalan penerimaan invoice berisiko mengembalikan harga Master Barang ke nilai yang tidak sesuai urutan invoice.
-- Riwayat migrasi Supabase tercatat sampai `20261119144948`; pemeriksaan fungsi menunjukkan sebagian logika kalender-bulan dan batas Sales sudah aktif, sedangkan tiga patch di atas tidak ada. Karena itu, riwayat migrasi saja tidak cukup untuk menyimpulkan kode database yang sedang berjalan. Rekonsiliasi/apply patch perlu persetujuan karena memengaruhi perhitungan stok dan harga produksi.
+- Riwayat migrasi Supabase kini mencatat `20261202053722 guard_master_item_base_unit`. Patch invoice `20261126120000_stock_opname_invoice_price_baseline.sql` dan Move `20261127100000_stock_opname_move_target_opening_path.sql` masih belum diterapkan; perubahan tersebut tetap menunggu persetujuan terpisah.
 
 ## 6. Status verifikasi
 
 - Pemeriksaan agregat baca-saja tidak menemukan bulan opname ganda, dokumen tanpa periode, atau rentang tanggal dokumen yang tidak valid pada state yang diperiksa. Log PostgreSQL 24 jam tidak menunjukkan error yang menyebut `stock_opname` atau `so_mutate`.
 - `node --check assets/js/stock-opname-ui.js` dan `git diff --check` lulus.
 - `node --test tests/*.test.js`: 209 lulus, 0 gagal.
-- PR #476 terbuka; perubahan notifikasi frontend belum digabung atau diterapkan ke Pages.
+- Notifikasi frontend dan status deploy dicatat pada PR #476. Hasil merge dan deploy dicatat setelah verifikasi.
