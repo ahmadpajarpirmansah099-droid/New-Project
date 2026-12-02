@@ -37,4 +37,4 @@
 - Pemeriksaan agregat baca-saja tidak menemukan bulan opname ganda, dokumen tanpa periode, atau rentang tanggal dokumen yang tidak valid pada state yang diperiksa. Log PostgreSQL 24 jam tidak menunjukkan error yang menyebut `stock_opname` atau `so_mutate`.
 - `node --check assets/js/stock-opname-ui.js` dan `git diff --check` lulus.
 - `node --test tests/*.test.js`: 209 lulus, 0 gagal.
-- Perubahan notifikasi frontend belum digabung/deploy. Status PR dicatat setelah dibuat.
+- PR #476 terbuka; perubahan notifikasi frontend belum digabung atau diterapkan ke Pages.
