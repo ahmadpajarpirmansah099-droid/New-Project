@@ -198,3 +198,9 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 
 - Saat membuka Pengeluaran, draft otomatis yang belum diubah memakai tanggal hari ini menurut WIB. Tanggal yang sudah dipilih, draft berisi transaksi seperti Move, dan tanggal transaksi yang dibuka untuk diedit tetap dipertahankan.
 - Perubahan frontend ada di `assets/js/stock-opname-ui.js`. Kunci penyimpanan dan aturan simpan transaksi mengikuti implementasi sebelumnya. Tes memeriksa buka ulang draft kosong dari hari sebelumnya serta pemulihan tanggal yang sengaja dipilih dan draft berisi barang.
+
+## Tata letak Barang Masuk — 3 Desember 2026
+
+- Cari nama barang berada di samping tanggal pada layar lebar dan di bawah tanggal pada layar sempit. Form hanya menampilkan Jumlah, Satuan, dan Total Invoice untuk barang yang sudah dipilih.
+- Kolom Catatan / nomor invoice tidak tampil lagi di form. Catatan yang sudah ada di draft atau transaksi tetap dipertahankan. Harga invoice per barang, penyimpanan draft, dan riwayat mengikuti alur sebelumnya.
+- Perubahan frontend ada di `assets/js/stock-opname-ui.js` dan `assets/css/style.css`. Tes di `tests/stock-opname-ui.test.js` memeriksa keadaan kosong, pencarian, penambahan dan penghapusan barang, serta catatan lama.

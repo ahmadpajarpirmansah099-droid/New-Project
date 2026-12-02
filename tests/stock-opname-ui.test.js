@@ -34,7 +34,7 @@ function runtime() {
   const parts={toolbar:{innerHTML:''},rows:{innerHTML:''},input:{value:''},results:{innerHTML:''}};
   const liveForm={querySelector(selector){return ({'[data-so-expense-toolbar]':parts.toolbar,'[data-so-expense-rows]':parts.rows,'[data-so-expense-search]':parts.input,'[data-so-expense-results]':parts.results})[selector]||null;}};
    let receiptParts;
-   const page = { get innerHTML(){return pageHtml;}, set innerHTML(value){pageHtml=value;pageRenders++;}, contains: () => true, querySelector: selector => selector==='.so-receipt-reference-fields' ? receiptParts?.fields : selector==='.so-form'&&partsEnabled?liveForm:selector==='#soHistory' && pageHtml.includes('id="soHistory"') ? history : null };
+   const page = { get innerHTML(){return pageHtml;}, set innerHTML(value){pageHtml=value;pageRenders++;}, contains: () => true, querySelector: selector => selector==='.so-receipt-meta' ? receiptParts?.meta : selector==='.so-form'&&partsEnabled?liveForm:selector==='#soHistory' && pageHtml.includes('id="soHistory"') ? history : null };
   const searchResults = { innerHTML: '' };
   const searchContainerClasses = new Set();
   const searchContainer = { classList: { toggle(name, force) { if (force) searchContainerClasses.add(name); else searchContainerClasses.delete(name); }, contains(name) { return searchContainerClasses.has(name); } }, querySelector: () => searchResults };
@@ -107,9 +107,9 @@ function runtime() {
     pageRenders: () => pageRenders,
      enableExpenseParts() { partsEnabled=true; }, parts,
      enableReceiptParts() {
-       const search = { value: '', results: { innerHTML: '' }, nextElementSibling: {classList: {add() {}}, getBoundingClientRect() {}}, classList: { remove(name) { this.removed=name; } }, querySelector(selector) {return selector==='[data-so-receipt-search]'?this:selector==='[data-so-receipt-results]'?this.results:null;}, insertAdjacentHTML(position,html) { receiptParts.inserted.push({position,html}); } };
-       const placeholder = { removed: false, remove() { this.removed=true; } };
-       receiptParts = { search, placeholder, inserted: [], fields: { querySelector(selector) { return selector==='.so-receipt-search'?search:selector==='.so-receipt-extra-item'?placeholder:null; } } };
+       const search = { value: '', results: { innerHTML: '' }, classList: { remove(name) { this.removed=name; } }, querySelector(selector) {return selector==='[data-so-receipt-search]'?this:selector==='[data-so-receipt-results]'?this.results:null;} };
+       const meta = { nextElementSibling: {classList: {add() {}}, getBoundingClientRect() {}}, querySelector(selector) { return selector==='.so-receipt-search'?search:null; }, insertAdjacentHTML(position,html) { receiptParts.inserted.push({position,html}); } };
+       receiptParts = { search, meta, inserted: [] };
        return receiptParts;
      },
     searchResults,
@@ -747,34 +747,34 @@ test('missing recipe disables its input and offers master-data navigation', asyn
   assert.match(t.page.innerHTML, /data-so-page="wips"/);
 });
 
-test('Barang Masuk matches the compact reference form and keeps item quantity, unit, date, invoice and note',async()=>{
+test('Barang Masuk places search beside date and shows quantity, unit and invoice only after selection',async()=>{
  const t=runtime();
+ t.seedDraft({kind:'receipt',request:'legacy',end:TEST_TODAY,counts:{},receiptItems:[],note:'INV-2026-001'});
  await t.ui.open('receipt');
  assert.match(t.page.innerHTML,/Catat Barang Masuk/);
  assert.match(t.page.innerHTML,/<label class="flt-label" for="soReceiptSearch">Cari nama barang\.\.\.<\/label>/);
  assert.match(t.page.innerHTML,/Cari nama barang/);
- assert.match(t.page.innerHTML,/Jumlah/);
- assert.match(t.page.innerHTML,/Satuan/);
- assert.match(t.page.innerHTML,/Pilih satuan/);
- assert.match(t.page.innerHTML,/Harga invoice total \(opsional\)/);
  assert.match(t.page.innerHTML,/Tanggal diterima/);
- assert.match(t.page.innerHTML,/class="so-receipt-details-grid"/);
- assert.match(t.page.innerHTML,/class="so-receipt-quantity-unit-grid"/);
- assert.match(t.page.innerHTML,/Catatan \/ nomor invoice/);
+ assert.match(t.page.innerHTML,/class="so-receipt-meta"><label[^>]*>[\s\S]*?Tanggal diterima[\s\S]*?<\/label><div class="so-receipt-reference-field so-receipt-search"/);
+ assert.doesNotMatch(t.page.innerHTML,/class="so-receipt-extra-item"|data-so-prop="qty"|data-so-prop="invoice_total"/);
+ assert.doesNotMatch(t.page.innerHTML,/Catatan \/ nomor invoice|data-so-field="note"/);
  assert.match(t.page.innerHTML,/Tutup Form/);
  assert.match(t.page.innerHTML,/Simpan Barang Masuk/);
  assert.doesNotMatch(t.page.innerHTML,/Simpan Draft/);
  t.input({soReceiptSearch:''},'su');
  assert.match(t.searchResults.innerHTML,/Susu/);
+ assert.doesNotMatch(t.page.innerHTML,/class="so-receipt-extra-item"/);
  await t.click('receipt-add',{soItemKey:'m:a'});
  assert.match(t.page.innerHTML,/<strong>Susu<\/strong>/);
  assert.match(t.page.innerHTML,/data-so-prop="qty" aria-label="Jumlah Barang Masuk Susu"/);
  assert.match(t.page.innerHTML,/aria-label="Satuan dasar Susu"/);
+ assert.match(t.page.innerHTML,/class="so-receipt-details-grid"/);
+ assert.match(t.page.innerHTML,/class="so-receipt-quantity-unit-grid"/);
+ assert.match(t.page.innerHTML,/data-so-prop="invoice_total"/);
  t.input({soKey:'m:a',soProp:'qty'},'3');
  t.input({soKey:'m:a',soProp:'invoice_total'},'25000');
  t.input({soReceiptSearch:''},'gu');
  assert.equal(t.draft('receipt').counts['m:a'].invoice_total,'25000');
- t.input({soField:'note'},'INV-2026-001');
  assert.equal(t.draft('receipt').counts['m:a'].qty,'3');
  assert.equal(t.draft('receipt').note,'INV-2026-001');
  await t.click('submit');
@@ -805,7 +805,7 @@ test('Barang Masuk removes an item from its local draft and avoids sending it',a
  await t.click('receipt-remove',{soItemKey:'m:a'});
  assert.equal(t.draft('receipt').counts['m:a'],undefined);
  assert.equal(t.draft('receipt').receiptItems.length,0);
- assert.doesNotMatch(t.page.innerHTML,/data-so-prop="qty" aria-label="Barang Masuk Susu"/);
+ assert.doesNotMatch(t.page.innerHTML,/class="so-receipt-extra-item"|data-so-prop="qty"|data-so-prop="invoice_total"/);
  await t.click('submit');
  assert.equal(t.writes.length,0);
 });
@@ -882,7 +882,7 @@ test('selecting a receipt item expands only its card without replacing the form 
  const parts=t.enableReceiptParts(),renders=t.pageRenders();
  await t.click('receipt-add',{soItemKey:'m:a'});
  assert.equal(t.pageRenders(),renders);
- assert.equal(parts.placeholder.removed,true);
+ assert.equal(parts.inserted[0].position,'afterend');
  assert.match(parts.inserted[0].html,/class="so-receipt-reveal"/);
  assert.match(parts.inserted[0].html,/<strong>Susu<\/strong>/);
  t.input({soKey:'m:a',soProp:'qty'},'3');
@@ -1801,7 +1801,7 @@ test('Stock Opname transaction icons are aligned and sized consistently', () => 
 
 
 
-test('Barang Masuk uses floating labels for search, quantity, invoice and note fields', async () => {
+test('Barang Masuk uses floating labels for date, search, quantity, unit and total invoice', async () => {
  const t=runtime();
  await t.ui.open('receipt');
  await t.click('receipt-add',{soItemKey:'m:a'});
@@ -1809,7 +1809,6 @@ test('Barang Masuk uses floating labels for search, quantity, invoice and note f
  assert.match(html,/class="so-receipt-search-input-wrap flt"[\s\S]*?<label class="flt-label" for="soReceiptSearch">Cari nama barang\.\.\./);
  assert.match(html,/class="so-receipt-reference-field flt"[^>]*>[\s\S]*?<span class="flt-label">Jumlah<\/span>[\s\S]*?data-so-prop="qty"[^>]*placeholder=" "/);
  assert.match(html,/class="so-receipt-reference-field so-receipt-invoice-field flt"[^>]*>[\s\S]*?<span class="flt-label">Total invoice \(opsional\)<\/span>[\s\S]*?data-so-prop="invoice_total"[^>]*placeholder=" "/);
- assert.match(html,/class="so-receipt-reference-field so-receipt-note-field flt"[^>]*>[\s\S]*?<span class="flt-label">Catatan \/ nomor invoice<\/span>[\s\S]*?placeholder=" "/);
  assert.match(html,/class="so-receipt-reference-field flt flt--static"[^>]*>[\s\S]*?<span class="flt-label">Satuan<\/span>/);
  assert.match(html,/class="so-receipt-reference-field flt flt--static"[^>]*>[\s\S]*?<span class="flt-label">Tanggal diterima<\/span>/);
 });
