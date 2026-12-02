@@ -12156,7 +12156,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
 /* Category menu is positioned beside its trigger on all screen sizes. */
 .so-category-field { display: grid; gap: 6px; min-width: 0; color: var(--so-muted); font-size: 12px; font-weight: 700; }
 .so-category-dropdown { position: relative; min-width: 0; }
-.so-category-dropdown[open] { z-index: 25; }
+.so-category-dropdown[open] { z-index: 33; }
 .so-category-dropdown > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--so-line); border-radius: var(--ui-radius-control); background: var(--ui-surface); color: var(--so-ink); box-shadow: var(--ui-shadow-control); font: 700 13px/1.35 var(--ui-font); cursor: pointer; list-style: none; }
 .so-category-dropdown > summary::-webkit-details-marker { display: none; }
 .so-category-dropdown > summary:focus-visible { outline: 2px solid var(--ui-lime-strong); outline-offset: 2px; }

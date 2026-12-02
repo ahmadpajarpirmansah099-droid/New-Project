@@ -157,3 +157,10 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - **Keterbatasan:** waktu tidak ditampilkan pada catatan lama tanpa `created_at`. Uji visual browser belum tersedia di lingkungan ini karena executable Chromium tidak terpasang.
 - **Risiko yang diperiksa:** pengelompokan hasil WIP tidak memasukkan bahan yang dipakai; tiap tombol tetap memakai ID transaksi asal. Pengeluaran dan penyesuaian masuk tetap dibedakan.
 - **Verifikasi:** seluruh 200 tes lulus, termasuk jumlah hasil gabungan, rincian transaksi, dan target Edit. Perubahan disiapkan melalui PR; belum digabung atau diterapkan.
+
+## Dropdown kategori Pengeluaran — 2 Desember 2026
+
+- Pencarian menampilkan hasil saat ada kata kunci. Setelah barang atau WIP dipilih, kolom kembali kosong dan panel hasil ditutup. Dropdown Kategori yang terbuka tampil di atas kolom dan hasil pencarian pada HP serta desktop.
+- Perubahan ada di `assets/js/stock-opname-ui.js` dan `assets/css/style.css`. Versi kedua aset dinaikkan di `index.html` agar browser memuat perbaikan.
+- Cakupan perubahan hanya tampilan Pengeluaran. Hak akses, autentikasi, database, RPC, kunci draft, dan alur simpan transaksi mengikuti implementasi yang berlaku.
+- `tests/stock-opname-ui.test.js` memeriksa panel hasil kosong sebelum pencarian dan setelah kata kunci dihapus. Tes yang sudah ada mencakup kategori, pilihan barang dan WIP, draft, serta Move. Status PR dan deploy dicatat di GitHub.
