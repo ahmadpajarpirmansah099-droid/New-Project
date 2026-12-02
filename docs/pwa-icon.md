@@ -6,11 +6,13 @@ Icon aplikasi yang dipasang dari barapp.site memakai maskot hijau pilihan penggu
 
 ## Batas keamanan
 
-Perubahan hanya pada aset gambar, tautan icon di `index.html`, dan `manifest.webmanifest`. Alur autentikasi, data tamu, database, RLS, RPC, service worker, dan cakupan cache tidak berubah.
+Perubahan hanya pada aset gambar, metadata PWA di `index.html`, dan `manifest.webmanifest`. Alur autentikasi, data tamu, database, RLS, RPC, service worker, dan cakupan cache tidak berubah.
 
 ## Implementasi
 
 Gambar pengguna `273902.png` menjadi referensi visual; adaptasi persegi menghasilkan `assets/images/barapp-icon-192.png`, `barapp-icon-512.png`, `barapp-icon-maskable-512.png`, dan `barapp-apple-touch-icon.png`. Nama berkas baru membuat browser mengambil icon baru tanpa mengubah versi cache service worker. Icon SVG lama tetap ada sebagai aset historis, tetapi tidak dirujuk lagi dari manifest.
+
+Nama PWA pada manifest (`name` dan `short_name`), judul tab, dan judul aplikasi web Apple menggunakan nama merek `Barapp`.
 
 ## Keterbatasan dan risiko yang perlu diuji
 

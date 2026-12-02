@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Guest Operations",
-  "short_name": "Guest Ops",
+  "name": "Barapp",
+  "short_name": "Barapp",
   "description": "Aplikasi operasional kedatangan tamu, antrean, dan reservasi.",
   "start_url": "./",
   "scope": "./",
