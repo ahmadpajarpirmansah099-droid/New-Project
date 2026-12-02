@@ -40,6 +40,7 @@ function runtime() {
   const searchContainer = { classList: { toggle(name, force) { if (force) searchContainerClasses.add(name); else searchContainerClasses.delete(name); }, contains(name) { return searchContainerClasses.has(name); } }, querySelector: () => searchResults };
   const drafts = {}, letHolder = { active: null };
   let allowConfirm = true, storageFails = false, writeFails = false, clearDraftFails = false;
+  let lastDialog, beforeWrite = async () => {}, refreshMaster = async () => {};
   const data = {
     state: { periods: [{ id: 'period', start: '2026-11-01', status: 'active', opening: {} }], documents: [] },
     catalog: [
@@ -66,14 +67,18 @@ function runtime() {
           focus() { queueMicrotask(() => buttons[allowConfirm ? '[data-so-accept]' : '[data-so-decline]'].click()); }
         }]));
         const message = { set textContent(value) { confirmations.push(value); } };
-        return {
-          setAttribute() {}, close() {}, remove() {}, showModal() {}, addEventListener() {},
-          querySelector(key) { return key === '#soConfirmMessage' ? message : buttons[key] || {}; }
+        const progress = { innerHTML: '', focus() {} };
+        lastDialog = {
+          buttons, progress, open: false,
+          setAttribute() {}, close() { this.open = false; }, remove() {}, showModal() { this.open = true; },
+          addEventListener(name, listener) { this[name] = listener; },
+          querySelector(key) { return key === '#soConfirmMessage' ? message : key === '.so-confirm-progress' ? progress : buttons[key] || {}; }
         };
+        return lastDialog;
       }
     },
     AppAuth: { getContext: () => ({ activeDivisionId: 'division' }), getClient: () => ({}) },
-    MasterDataStore: { initialize: async () => {} },
+    MasterDataStore: { initialize: () => refreshMaster() },
     StockOpnameService: {
       current: () => data,
       async read() { return data; },
@@ -83,6 +88,7 @@ function runtime() {
       clearDraft(kind) { if (clearDraftFails) throw Error('Storage unavailable'); if (kind) delete drafts[kind]; else for (const key of Object.keys(drafts)) delete drafts[key]; if (!kind || letHolder.active === kind) letHolder.active = Object.keys(drafts).at(-1) || null; },
       async write(action, input, request) {
         writes.push({ action, input: copy(input), request });
+        await beforeWrite(input);
         if (writeFails) throw Error('Koneksi terputus');
       },
       async resetOpening(action, input, request) {
@@ -112,6 +118,9 @@ function runtime() {
     setExcel(value) { w.StockExcel = value; },
     async importFile(file) { await handlers.change({target:{dataset:{soExcelImport:''},files:[file],value:'file'}}); },
     confirm: value => allowConfirm = value,
+    dialog: () => lastDialog,
+    beforeWrite: callback => beforeWrite = callback,
+    refreshMaster: callback => refreshMaster = callback,
     storageFails: value => storageFails = value,
     writeFails: value => writeFails = value,
     clearDraftFails: value => clearDraftFails = value,
@@ -1034,9 +1043,11 @@ test('Stock Opname confirms saves for each transaction form', async () => {
     if (kind === 'receipt') await t.click('receipt-add', { soItemKey: key });
     if (kind === 'expense') await t.click('expense-add', { soItemKey: key });
     t.input({ soKey: key, soProp: 'qty' }, '2');
+    const renders = t.pageRenders();
     await t.click('submit');
     assert.equal(t.writes.length, 1, kind + ' should reach the save RPC');
     assert.equal(t.toasts.at(-1), label + ' berhasil disimpan.');
+    assert.equal(t.pageRenders(), renders + 1);
   }
 
   const initial = runtime();
@@ -1055,6 +1066,99 @@ test('Stock Opname confirms saves for each transaction form', async () => {
   move.input({ soKey: 'm:a', soProp: 'qty' }, '2');
   await move.click('submit');
   assert.equal(move.toasts.at(-1), 'Move berhasil disimpan.');
+});
+
+test('A delayed save keeps progress visible and blocks dismissal and duplicate submits', async () => {
+  const t = runtime();
+  let release;
+  const delayedWrite = new Promise(resolve => { release = resolve; });
+  t.beforeWrite(() => delayedWrite);
+  t.writeFails(true);
+  await t.ui.open('production');
+  t.input({ soKey: 'w:a', soProp: 'qty' }, '2');
+  t.confirm(false);
+  await t.click('submit');
+  assert.equal(t.writes.length, 0);
+  t.confirm(true);
+
+  await t.click('submit');
+  const dialog = t.dialog();
+  assert.equal(dialog.open, true);
+  assert.match(dialog.progress.innerHTML, /guest-action-spinner.*Sedang menyimpan/);
+  assert.equal(dialog.buttons['[data-so-accept]'].disabled, true);
+  assert.equal(dialog.buttons['[data-so-decline]'].disabled, true);
+  dialog.cancel({ preventDefault() {} });
+  dialog.click({ target: dialog });
+  dialog.buttons['[data-so-accept]'].click();
+  await t.click('submit');
+  assert.equal(dialog.open, true);
+  assert.equal(t.writes.length, 1);
+  assert.equal(t.toasts.length, 0);
+
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(dialog.open, false);
+  assert.match(t.toasts.at(-1), /Gagal menyimpan transaksi/);
+  assert.equal(t.draft('production').counts['w:a'].qty, '2');
+  t.writeFails(false);
+  await t.click('submit');
+  assert.equal(t.writes[1].request, t.writes[0].request);
+  assert.equal(t.toasts.at(-1), 'Produksi WIP berhasil disimpan.');
+});
+
+test('Sales overlap only retries after a second confirmation with its own progress', async () => {
+  const t = runtime();
+  let release;
+  const retry = new Promise(resolve => { release = resolve; });
+  t.beforeWrite(async input => {
+    if (!input.confirm_overlap) throw Error('SALES_OVERLAP');
+    return retry;
+  });
+  await t.ui.open('sales');
+  t.input({ soKey: 's:a', soProp: 'qty' }, '2');
+  await t.click('submit');
+  assert.equal(t.confirmations.length, 2);
+  assert.match(t.confirmations[1], /Rentang Sales bertumpuk/);
+  assert.equal(t.writes.length, 2);
+  assert.equal(t.writes[1].request, t.writes[0].request);
+  assert.match(t.dialog().progress.innerHTML, /Sedang menyimpan/);
+  assert.equal(t.dialog().open, true);
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(t.dialog().open, false);
+  assert.equal(t.toasts.at(-1), 'Sales berhasil disimpan.');
+});
+
+test('Barang Masuk refreshes Master Barang only when the server may update prices', async () => {
+  for (const mode of ['quantity', 'invoice', 'prior invoice', 'voided invoice', 'edit']) {
+    const t = runtime();
+    const previous = {
+      id: 'receipt', type: 'receipt', period_id: 'period', start: TEST_TODAY, end: TEST_TODAY,
+      lines: [{ key: 'm:a', qty: '1', unit: 'ML', invoice_total: mode === 'edit' ? '' : '5000' }],
+      postings: [{ key: 'm:a', qty: 1, unit: 'ML' }], void: mode === 'voided invoice'
+    };
+    if (['prior invoice', 'voided invoice', 'edit'].includes(mode)) t.data.state.documents = [previous];
+    let release;
+    const refresh = new Promise(resolve => { release = resolve; });
+    let refreshes = 0;
+    t.refreshMaster(() => { refreshes++; return refresh; });
+    await t.ui.open('receipt', mode === 'edit' ? previous.id : undefined);
+    if (mode !== 'edit') await t.click('receipt-add', { soItemKey: 'm:a' });
+    t.input({ soKey: 'm:a', soProp: 'qty' }, '2');
+    if (mode === 'invoice') t.input({ soKey: 'm:a', soProp: 'invoice_total' }, '0');
+    await t.click('submit');
+    assert.equal(t.writes.length, 1, mode);
+    const needsRefresh = ['invoice', 'prior invoice', 'edit'].includes(mode);
+    assert.equal(refreshes, Number(needsRefresh), mode);
+    if (needsRefresh) {
+      assert.equal(t.dialog().open, true);
+      assert.match(t.dialog().progress.innerHTML, /Transaksi tersimpan.*Memperbarui Master Barang/);
+    }
+    release();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(t.dialog().open, false);
+    assert.match(t.toasts.at(-1), /Barang Masuk berhasil/);
+  }
 });
 
 test('Stock Opname confirms cancellation, Move adjustment, and period actions', async () => {

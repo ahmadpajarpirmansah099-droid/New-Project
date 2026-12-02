@@ -172,3 +172,11 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - Proyeksi baca-saja pada 429 transaksi menghasilkan bagian state 1.837.547 byte dari 9.481.116 byte sebelum kompresi, turun 80,6%. Pada enam pengulangan simpan Pengeluaran sintetis di Postgres lokal, median dari permintaan database sampai hasil diterima berubah dari 453 menjadi 400 ms. Pengukuran eksekusi SQL sendiri bervariasi. Hasil lokal belum mengukur pengaruh antrean produksi atau jaringan HP.
 - Verifikasi Postgres lokal mencakup baca, simpan, edit resep historis, retry, pembatalan, isi ulang Stock Awal, izin divisi, penghitungan bulanan dan dashboard. Suite frontend 209 tes lulus. Satu kasus Move terlambat gagal juga pada skema sebelum migrasi ini, sesuai temuan audit pembaruan saldo awal di tujuan.
 - Produksi diterapkan sebagai versi Supabase 20261202093152. Verifikasi baca melalui peran admin mengonfirmasi urutan dokumen, rincian Sales, dan data periode. Pengujian staging memakai Postgres lokal dengan data sintetis.
+
+## Indikator simpan Stock Opname — 2 Desember 2026
+
+- Dialog menampilkan status simpan setelah pengguna mengonfirmasi. Dialog mengunci klik ulang dan menunggu hasil server. Jika gagal, form dan draft tetap bisa dipakai untuk mencoba lagi. Konfirmasi tambahan Sales tetap diwajibkan pada rentang bertumpuk.
+- `assets/js/stock-opname-ui.js` dan `assets/css/style.css` memakai indikator yang sama untuk transaksi baru, edit, batal, penyesuaian Move dan perubahan periode. Gerakan spinner mengikuti preferensi perangkat. Halaman dirender sekali per pembaruan, dan pencocokan kunci katalog memakai Set.
+- Barang Masuk baru melewati pemuatan ulang Master Barang jika barang terkait tidak mempunyai invoice baru atau riwayat invoice aktif. Jika harga mungkin berubah, dialog menunjukkan tahap pemuatan Master Barang setelah server menyimpan transaksi.
+- Hak akses, autentikasi, RPC, database, dan kunci draft mengikuti implementasi sebelumnya. Optimasi ini memangkas pekerjaan browser. Waktu RPC produksi masih bergantung pada antrean dan pemrosesan server.
+- Verifikasi mencakup 212 tes Node serta Chromium pada 360, 412, dan 1024 piksel dengan jaringan sintetis tertahan dan gagal. Status PR dan deploy dicatat di GitHub.
