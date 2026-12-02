@@ -251,7 +251,7 @@
   if(existing&&saved?.id!==existing)service.clearDraft(kind);
   if(saved&&(!existing||saved.id===existing)){
    form=saved;draftSaved=true;const recovered=restoreCorrectionCounts(form);
-   notice=recovered?'Draft Stock Opname dipulihkan; kolom yang kosong diisi dari stok fisik opname tersimpan. Periksa sebelum menyelesaikan.':kind==='receipt'?(form.id?'Draft Barang Masuk dipulihkan; tanggal bukti asli dipertahankan.':'Draft Barang Masuk dipulihkan; tanggal diterima diatur ke hari ini.'):kind==='production'&&!form.id?'Draft Produksi WIP dipulihkan; tanggal diatur ke hari ini. Periksa tanggal produksi sebelum menyimpan.':'Draft '+labels[kind]+' dipulihkan. Lanjutkan isian.';
+   notice='';
    if(kind==='initial'&&period()?.status==='opening_pending')form.start=form.end=period().start;
    // Keep recorded transaction dates when editing; new receipt and production drafts start today.
    if(kind==='receipt'&&!form.id)form.end=today();
@@ -637,7 +637,7 @@
   if(!d.state){page().innerHTML='<p class="so-notice">Stock Opname belum tersedia untuk akun/divisi ini.</p>';return;}
   if(staleOpeningDraft(form)){service.clearDraft('initial');form=null;draftSaved=false;notice='Draft Stock Awal lama diabaikan setelah reset. Isi ulang manual.';}
   if(staleCorrectionDraft(form)){service.clearDraft('close');form=null;draftSaved=false;notice='Koreksi opname sudah dibatalkan. Form koreksi lama ditutup.';}
-  const ps=d.state.periods||[],p=period(),monthIndex=ps.findIndex(x=>x.id===p?.id),b=balances(),negative=Object.values(b).some(n=>n<0);
+  const ps=d.state.periods||[],p=period(),monthIndex=ps.findIndex(x=>x.id===p?.id);
   const hasNext=!!p&&ps.some(x=>monthOf(x)>monthOf(p));
   const pendingCorrection=previousCorrection(p);
   let controls='';
@@ -673,7 +673,6 @@ ${transactionActions}
   </div>
   ${notice?`<p class="so-notice" role="alert">${e(notice)}</p>`:''}
   ${pendingCorrection?`<p class="so-notice so-warning">Stock Awal ${e(monthLabel(p))} masih sementara. Selesaikan koreksi ${e(monthLabel(pendingCorrection))} untuk memperbaruinya.</p>`:''}
-  ${negative&&p?.status!=='opening_pending'?'<p class="so-notice so-warning">Ada stok sistem minus. Periksa transaksi dan cocokkan saat opname.</p>':''}
   ${formHTML()}
   ${itemTableHTML()}`;
  }

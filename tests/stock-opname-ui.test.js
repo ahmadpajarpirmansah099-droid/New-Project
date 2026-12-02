@@ -220,6 +220,7 @@ test('Barang Masuk cleans restored date values and defaults the received date to
   const expectedLabel = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' }).format(simulatedToday);
   assert.equal(t.draft('receipt').end, expectedToday);
   assert.match(t.page.innerHTML, new RegExp(expectedLabel));
+  assert.doesNotMatch(t.page.innerHTML, /Draft Barang Masuk dipulihkan/);
   assert.equal(t.page.innerHTML.includes('2026|'), false);
 });
 
@@ -229,6 +230,7 @@ test('resuming a Barang Masuk edit draft keeps the original receipt date', async
   await t.ui.open('receipt');
   assert.equal(t.draft('receipt').end, '2026-11-22');
   assert.equal(t.draft('receipt').start, '2026-11-22');
+  assert.doesNotMatch(t.page.innerHTML, /Draft Barang Masuk dipulihkan/);
   await t.click('submit');
   assert.equal(t.writes.length, 1);
   assert.equal(t.writes[0].input.id, 'receipt-old');
@@ -266,6 +268,7 @@ test('switching forms retains each local draft and restores the selected form', 
   assert.equal(t.draft('expense').counts['m:a'].qty, '9');
   await t.ui.open('expense');
   assert.equal(t.page.innerHTML.includes('value="9"'), true);
+  assert.doesNotMatch(t.page.innerHTML, /Draft Pengeluaran dipulihkan/);
   t.confirm(true); await t.click('submit');
   assert.equal(t.writes[0].input.type, 'expense');
   assert.equal(t.writes[0].input.category, 'Waste');
@@ -301,7 +304,7 @@ test('reopened opname restores saved physical counts behind an empty local draft
   assert.equal(t.draft('close').counts['m:a'].qty, '5781');
   assert.equal(t.draft('close').counts['w:a'].qty, '0');
   assert.equal(t.draft('close').end, '2026-11-08');
-  assert.match(t.page.innerHTML, /kolom yang kosong diisi dari stok fisik opname tersimpan/);
+  assert.doesNotMatch(t.page.innerHTML, /Draft Stock Opname dipulihkan/);
 });
 
 test('correction draft keeps edited counts and fills blank items from saved opname', async () => {
@@ -663,7 +666,7 @@ test('restored WIP draft defaults to today, retains quantities, and still blocks
   await t.ui.open('production');
   assert.equal(t.draft('production').end,TEST_TODAY);
   assert.equal(t.draft('production').counts['w:a'].qty,'1');
-  assert.match(t.page.innerHTML,/tanggal diatur ke hari ini/);
+  assert.doesNotMatch(t.page.innerHTML,/Draft Produksi WIP dipulihkan/);
   t.input({soField:'end'},'2026-10-23');
   t.ui.render();
   assert.match(t.page.innerHTML,/Tanggal 23 Oktober 2026 berada di bulan yang sudah ditutup/);
@@ -1464,6 +1467,7 @@ test('system stock uses the requested balance formula and colors negative values
   t.data.state.periods[0].opening['m:a'] = 10;
   t.ui.render();
   assert.match(t.page.innerHTML, /data-label="STOK SISTEM"><span class="so-table-negative">-2 ML<\/span>/);
+  assert.doesNotMatch(t.page.innerHTML, /Ada stok sistem minus/);
 });
 
 test('movement table shows only the selected calendar month and starts the next month fresh', async () => {
