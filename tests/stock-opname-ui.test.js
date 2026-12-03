@@ -1413,6 +1413,8 @@ test('opening Pengeluaran preserves an intentionally selected date without item 
 test('removing an expense item clears only its draft values and Move mapping', async () => {
  const t=runtime(); await t.ui.open('expense');
  await t.click('expense-add',{soItemKey:'m:a'}); await t.click('expense-add',{soItemKey:'w:a'});
+ const itemRow=t.page.innerHTML.match(/<tr><td><strong>Susu<\/strong>[\s\S]*?<\/tr>/)?.[0]||'';
+ assert.match(itemRow,/<td data-so-label="Satuan"><button [^>]*data-so-action="expense-remove"[^>]*>Hapus<\/button><details class="so-unit-dropdown"/);
  t.input({soKey:'m:a',soProp:'qty'},'5'); t.input({soKey:'w:a',soProp:'qty'},'3');
  t.input({soMap:'m:a'},'m:destination'); await t.click('expense-remove',{soItemKey:'m:a'});
  assert.equal(t.draft('expense').counts['m:a'],undefined);
