@@ -214,3 +214,9 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - `assets/js/stock-opname-ui.js` menangani versi draft, tinjau ulang, dan peringatan. `assets/js/stock-opname-service.js` meneruskan kode kegagalan database. `index.html` memuat versi terbaru kedua aset. Tes regresi ada di `tests/stock-opname-ui.test.js` dan `tests/stock-opname-edit-version.sql`.
 - Verifikasi lokal mencakup 218 tes Node dan tujuh skrip SQL. Dua sesi Chromium dengan ukuran HP dan laptop menguji form, penyimpanan draft setelah reload, peninjauan versi terbaru, dan simpan sesudah perubahan transaksi lain menggunakan database uji.
 - Saat penerapan, rilis migrasi dan frontend dalam satu jendela. Browser yang masih menjalankan versi lama akan menolak simpan edit sampai halaman dimuat ulang dengan frontend baru. Verifikasi perangkat asli dan penerapan produksi masih menunggu. Status PR dan deploy dicatat di GitHub.
+
+## Jarak form Pengeluaran di layar sempit — 3 Desember 2026
+
+- Tanggal, Kategori, dan pencarian memakai tepi yang sejajar dan jarak antarbagiannya 10 piksel. Tujuan Move mengisi satu baris. Tombol aksi berukuran seragam dalam satu baris. Pada layar hingga 600 piksel, tombol Simpan Transaksi mendapat satu baris penuh.
+- Perubahan tampilan ada di `assets/css/style.css` dengan versi aset baru di `index.html`. Perilaku simpan, draft, dan hak akses mengikuti alur yang berlaku.
+- Chromium memeriksa lebar 320, 390, 600, 601, 711, 899, 900, dan 1280 piksel, termasuk pencarian, dropdown kategori, pilihan barang, dan Move. Semua 218 tes Node lulus.
