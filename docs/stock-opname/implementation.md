@@ -220,3 +220,9 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - Tanggal, Kategori, dan pencarian memakai tepi yang sejajar dan jarak antarbagiannya 10 piksel. Tujuan Move mengisi satu baris. Tombol aksi berukuran seragam dalam satu baris. Pada layar hingga 600 piksel, tombol Simpan Transaksi mendapat satu baris penuh.
 - Perubahan tampilan ada di `assets/css/style.css` dengan versi aset baru di `index.html`. Perilaku simpan, draft, dan hak akses mengikuti alur yang berlaku.
 - Chromium memeriksa lebar 320, 390, 600, 601, 711, 899, 900, dan 1280 piksel, termasuk pencarian, dropdown kategori, pilihan barang, dan Move. Semua 218 tes Node lulus.
+
+## Tombol Hapus pada baris Pengeluaran — 3 Desember 2026
+
+- Tombol Hapus memakai gaya teks merah dari Barang Masuk dan berada di atas Satuan pada setiap baris. Input Jumlah sejajar dengan dropdown. Tombol menghapus item dari isian transaksi saat ini.
+- `assets/js/stock-opname-ui.js` mengatur posisi tombol dan `assets/css/style.css` memakai gaya bersama. `index.html` memperbarui versi kedua aset. Penyimpanan, database, dan akses mengikuti alur yang berlaku.
+- Semua 218 tes Node lulus. Chromium memeriksa lebar 320 hingga 1280 piksel, pilihan satuan, hapus satu item, dan pembersihan padanan barang pada draft Move.

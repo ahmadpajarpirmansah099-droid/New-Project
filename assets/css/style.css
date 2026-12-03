@@ -11981,7 +11981,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
   #page-stock-opname .so-receipt-reference-form .so-receipt-cancel:hover:not(:disabled) {
     background: var(--ui-surface-soft);
   }
-  #page-stock-opname .so-receipt-reference-form .so-receipt-extra-head button:hover:not(:disabled) {
+  #page-stock-opname :is(.so-receipt-extra-head button, [data-so-action="expense-remove"]):hover:not(:disabled) {
     background: #fbe3df;
     color: var(--so-shortage);
   }
@@ -12665,7 +12665,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
   color: var(--ui-ink);
   font-size: 13px;
 }
-#page-stock-opname .so-receipt-extra-head button {
+#page-stock-opname :is(.so-receipt-extra-head button, [data-so-action="expense-remove"]) {
   min-height: 44px;
   padding: 8px;
   border: 0;
@@ -12674,6 +12674,13 @@ button, input, select, textarea { font-family: var(--ui-font); }
   color: var(--so-shortage);
   box-shadow: none;
   font: 600 11px/1.3 var(--ui-font);
+}
+#page-stock-opname [data-so-expense-rows] .so-ledger td:first-child { vertical-align: top; }
+#page-stock-opname [data-so-expense-rows] .so-ledger td[data-so-label] { vertical-align: bottom; }
+#page-stock-opname [data-so-expense-rows] [data-so-action="expense-remove"] {
+  display: flex;
+  width: fit-content;
+  margin: 0 0 4px auto;
 }
 #page-stock-opname .so-receipt-extra-head strong { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
 #page-stock-opname .so-receipt-extra-item .so-receipt-reference-field > input { min-height: 48px; }
