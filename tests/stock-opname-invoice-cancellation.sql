@@ -62,6 +62,7 @@ begin
   if scenario in ('remove_invoice','legacy_remove_invoice') then
    v:=public.stock_opname_write(d,(v->>'revision')::bigint,gen_random_uuid(),'save',
     jsonb_build_object('id',a,'type','receipt','start',day+1,'end',day+1,
+     'edit_version',coalesce((select value->>'edit_version' from jsonb_array_elements(v->'state'->'documents') where value->>'id'=a::text),'0'),
      'lines','[{"key":"m:a","qty":"2","unit":"BOX","invoice_total":""}]'::jsonb));
   else
    v:=public.stock_opname_write(d,(v->>'revision')::bigint,gen_random_uuid(),'void',jsonb_build_object('id',first_id));
