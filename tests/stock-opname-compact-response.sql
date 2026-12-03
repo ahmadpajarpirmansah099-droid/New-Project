@@ -21,6 +21,7 @@ DECLARE
  history jsonb;
  sale jsonb;
  payload jsonb;
+ using_references boolean;
 BEGIN
  INSERT INTO auth.users(id) VALUES(actor);
  INSERT INTO public.profiles(id,role) VALUES(actor,'admin');
@@ -78,6 +79,26 @@ BEGIN
 
  EXECUTE 'RESET ROLE';
  SELECT s.payload INTO stored FROM public.stock_opname_state s WHERE s.division_id = division;
+ using_references := to_regprocedure('private.so_expand_catalog_snapshots(jsonb)') IS NOT NULL;
+ IF using_references THEN
+  IF jsonb_typeof(stored->'catalog_snapshots') IS DISTINCT FROM 'object'
+    OR (SELECT count(*) FROM jsonb_object_keys(stored->'catalog_snapshots')) <> 2
+    OR EXISTS (SELECT FROM jsonb_array_elements(stored->'documents') doc
+               WHERE NOT (doc ? 'catalog_snapshot_ref') OR doc ? 'catalog_snapshot')
+    OR response->'state' ? 'catalog_snapshots'
+    OR EXISTS (SELECT FROM jsonb_array_elements(history) doc WHERE doc ? 'catalog_snapshot_ref')
+    OR has_function_privilege('authenticated','private.so_catalog_snapshot(jsonb,jsonb)','execute')
+    OR has_function_privilege('authenticated','private.so_patch_catalog_snapshot_storage(boolean)','execute') THEN
+   RAISE EXCEPTION 'Snapshot storage leaked through the RPC or RPC helper grants';
+  END IF;
+  stored := private.so_expand_catalog_snapshots(stored);
+ END IF;
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ history := public.stock_opname_dashboard_read(division)->'state';
+ EXECUTE 'RESET ROLE';
+ IF history ? 'catalog_snapshots' OR history->'documents' IS DISTINCT FROM response->'state'->'documents' THEN
+  RAISE EXCEPTION 'Dashboard changed historical sales details or exposed storage fields';
+ END IF;
  IF stored->'documents'->0->'catalog_snapshot' IS DISTINCT FROM snapshot
  OR (stored->'documents'->1->'catalog_snapshot'->'masterItems'->0->>'harga_per_satuan_dasar')::numeric IS DISTINCT FROM 20 THEN
   RAISE EXCEPTION 'Stored snapshots or invoice price changed unexpectedly';
@@ -117,6 +138,19 @@ BEGIN
   RAISE EXCEPTION 'Opening confirmation lost historical sales details';
  END IF;
  EXECUTE 'RESET ROLE';
+ IF using_references THEN
+  UPDATE public.workspace_module_state m SET payload = snapshot WHERE m.division_id = division;
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  PERFORM public.stock_opname_write(division,7,gen_random_uuid(),'save',
+    jsonb_build_object('type','receipt','start',day,'end',day,
+      'lines','[{"key":"m:a","qty":"2","unit":"GR"}]'::jsonb,'_ack_only',true));
+  EXECUTE 'RESET ROLE';
+  SELECT s.payload INTO stored FROM public.stock_opname_state s WHERE s.division_id = division;
+  IF (SELECT count(*) FROM jsonb_object_keys(stored->'catalog_snapshots')) <> 2
+    OR stored #>> '{documents,0,catalog_snapshot_ref}' IS DISTINCT FROM stored #>> '{documents,2,catalog_snapshot_ref}' THEN
+   RAISE EXCEPTION 'Receipt with the same catalog did not reuse its snapshot';
+  END IF;
+ END IF;
  IF has_function_privilege('anon','public.stock_opname_read(uuid)','execute')
  OR has_function_privilege('anon','public.stock_opname_write(uuid,bigint,uuid,text,jsonb)','execute')
  OR has_function_privilege('anon','private.so_view(uuid)','execute') THEN
