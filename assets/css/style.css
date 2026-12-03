@@ -11673,9 +11673,9 @@ button, input, select, textarea { font-family: var(--ui-font); }
 .so-warning::before { content: '⚠'; display: inline-block; margin-inline-end: 6px; font-size: 12px; }
 .so-form-head { padding-bottom: 10px; }
 .so-form-head p { margin: 0; color: var(--so-muted); font-size: 12px; line-height: 1.45; }
-.so-status { margin: 0 0 6px; font-size: 11px; line-height: 1.4; color: var(--so-muted); }
-.so-form-footer { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--so-line); }
-.so-form-footer .so-actions { margin-bottom: 0; }
+.so-form-footer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--so-line); }
+.so-form-footer .so-actions { margin-block: 0; }
+.so-form-footer > [data-so-action="review-edit"] { margin-bottom: 10px; }
 .so-form-footer .so-primary { margin-left: auto; }
 .so-history-head { margin-bottom: 12px; }
 .so-history-head h2 { margin: 0; }
@@ -12010,7 +12010,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
   .so-ledger td { padding: 10px 4px; }
   .so-ledger strong { font-size: 12px; }
   .so-form-footer .so-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .so-form-footer .so-primary { grid-column: 1 / -1; margin-left: 0; }
+  .so-form-footer .so-primary { margin-left: 0; }
   #page-stock-opname .so-history-tabs button {
     flex-direction: column;
     align-items: flex-start;
@@ -13102,13 +13102,11 @@ html {
     margin-top: var(--so-expense-gap);
     padding-top: var(--so-expense-gap);
   }
-  .so-form:has(> [data-so-expense-toolbar]) .so-status { margin-bottom: 0; }
   .so-form:has(> [data-so-expense-toolbar]) .so-form-footer .so-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
     gap: var(--so-expense-gap);
-    margin-top: var(--so-expense-gap);
   }
   .so-form:has(> [data-so-expense-toolbar]) .so-form-footer .so-primary { margin-left: 0; }
   .so-form:has(> [data-so-expense-toolbar]) > .so-history-panel {
@@ -13117,9 +13115,6 @@ html {
   }
   .so-form:has(> [data-so-expense-toolbar]) .so-history-head { margin-bottom: var(--so-expense-gap); }
   .so-form:has(> [data-so-expense-toolbar]) .so-item-history .so-history-date:first-child { margin-top: 0; }
-}
-@media (max-width: 600px) {
-  .so-form:has(> [data-so-expense-toolbar]) .so-form-footer .so-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Animate only the cards present when the Guest dashboard is first revealed. */

@@ -38,8 +38,7 @@ function runtime(requestId='request') {
   const searchResults = { innerHTML: '' };
   const searchContainerClasses = new Set();
   const searchContainer = { classList: { toggle(name, force) { if (force) searchContainerClasses.add(name); else searchContainerClasses.delete(name); }, contains(name) { return searchContainerClasses.has(name); } }, querySelector: () => searchResults };
-  const drafts = {}, letHolder = { active: null };
-  let allowConfirm = true, storageFails = false, writeFails = false, clearDraftFails = false;
+  let allowConfirm = true, writeFails = false, storageAccesses = 0;
   let lastDialog, beforeWrite = async () => {}, refreshMaster = async () => {};
   const data = {
     state: { periods: [{ id: 'period', start: '2026-11-01', status: 'active', opening: {} }], documents: [] },
@@ -52,6 +51,7 @@ function runtime(requestId='request') {
   const copy = value => JSON.parse(JSON.stringify(value));
   const w = {
     Intl, Date: FixedDate, Number, crypto: { randomUUID: () => requestId },
+    get localStorage() { storageAccesses++; throw Error('Storage unavailable'); },
     toast: message => toasts.push(message),
     confirm: () => { throw Error('Stock Opname must not use a browser confirmation'); },
     addEventListener() {},
@@ -81,11 +81,9 @@ function runtime(requestId='request') {
     MasterDataStore: { initialize: () => refreshMaster() },
     StockOpnameService: {
       current: () => data,
+      reset() {},
       async read() { return data; },
       async targetCatalog() { return [{key:'m:destination',name:'Susu tujuan',unit:'ML'}]; },
-      saveDraft(value) { if (storageFails) throw Error('Quota exceeded'); drafts[value.kind] = copy(value); letHolder.active = value.kind; },
-      loadDraft: kind => { const value = drafts[kind || letHolder.active]; return value && copy(value); },
-      clearDraft(kind) { if (clearDraftFails) throw Error('Storage unavailable'); if (kind) delete drafts[kind]; else for (const key of Object.keys(drafts)) delete drafts[key]; if (!kind || letHolder.active === kind) letHolder.active = Object.keys(drafts).at(-1) || null; },
       async write(action, input, request) {
         writes.push({ action, input: copy(input), request });
         await beforeWrite(input);
@@ -101,7 +99,7 @@ function runtime(requestId='request') {
   };
   w.window = w;
   vm.createContext(w);
-  vm.runInContext(fs.readFileSync('assets/js/stock-opname-ui.js', 'utf8'), w);
+  vm.runInContext(contentsOfStockOpnameUi().replace(' root.StockOpnameUI=', ' root.activeFormForTest=()=>form;\n root.StockOpnameUI='), w);
   return {
     ui: w.StockOpnameUI, data, writes, confirmations, toasts, page,
     pageRenders: () => pageRenders,
@@ -113,17 +111,15 @@ function runtime(requestId='request') {
        return receiptParts;
      },
     searchResults,
-    draft: kind => { const value = drafts[kind || letHolder.active]; return value && copy(value); },
-    seedDraft(value) { drafts[value.kind]=copy(value); letHolder.active=value.kind; },
+    activeForm: () => { const value = w.activeFormForTest(); return value ? copy(value) : undefined; },
+    storageAccesses: () => storageAccesses,
     setExcel(value) { w.StockExcel = value; },
     async importFile(file) { await handlers.change({target:{dataset:{soExcelImport:''},files:[file],value:'file'}}); },
     confirm: value => allowConfirm = value,
     dialog: () => lastDialog,
     beforeWrite: callback => beforeWrite = callback,
     refreshMaster: callback => refreshMaster = callback,
-    storageFails: value => storageFails = value,
     writeFails: value => writeFails = value,
-    clearDraftFails: value => clearDraftFails = value,
     input(dataset, value) { handlers.input({ target: { dataset, value, parentElement: { querySelector: () => searchResults }, closest: selector => selector === '.so-receipt-search' ? searchContainer : null } }); },
     expenseSearchVisible() { return searchContainer.classList.contains('has-results'); },
     async click(name, dataset = {}) {
@@ -211,26 +207,23 @@ test('Stock Opname period card gives secondary status, clear month controls, and
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?so-transaction-actions \.so-actions > button \{ transition: none/);
 });
 
-test('Barang Masuk cleans restored date values and defaults the received date to today', async () => {
-  const t = runtime();
-  t.seedDraft({ kind: 'receipt', end: '2026-11-19|', start: '2026-11-19|', counts: {}, receiptItems: [], note: '', touched: true });
-  await t.ui.open('receipt');
-  const simulatedToday = new Date(fixedNow);
-  const expectedToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(simulatedToday);
-  const expectedLabel = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' }).format(simulatedToday);
-  assert.equal(t.draft('receipt').end, expectedToday);
-  assert.match(t.page.innerHTML, new RegExp(expectedLabel));
-  assert.doesNotMatch(t.page.innerHTML, /Draft Barang Masuk dipulihkan/);
-  assert.equal(t.page.innerHTML.includes('2026|'), false);
+test('new transaction forms start on the current Jakarta date', async () => {
+  const t=runtime();
+  for(const kind of ['receipt','expense','production','sales']){
+    await t.ui.open(kind);
+    assert.equal(t.activeForm().start,TEST_TODAY);
+    assert.equal(t.activeForm().end,TEST_TODAY);
+    assert.doesNotMatch(t.page.innerHTML,/Simpan Draft|Pulihkan Draft|soDraftStatus/);
+  }
 });
 
-test('resuming a Barang Masuk edit draft keeps the original receipt date', async () => {
+test('editing a Barang Masuk transaction keeps its original receipt date', async () => {
   const t = runtime();
-  t.data.state.documents.push({id:'receipt-old',type:'receipt',edit_version:'v1'});
-  t.seedDraft({ id: 'receipt-old', editVersion:'v1', kind: 'receipt', basePeriod: 'period', request: 'req', start: '2026-11-22', end: '2026-11-22', counts: { 'm:a': { qty: '2', unit: 'ML' } }, receiptItems: ['m:a'], mapping: {}, note: '', touched: true });
-  await t.ui.open('receipt');
-  assert.equal(t.draft('receipt').end, '2026-11-22');
-  assert.equal(t.draft('receipt').start, '2026-11-22');
+  t.data.state.documents.push({id:'receipt-old',type:'receipt',edit_version:'v1',start:TEST_YESTERDAY,end:TEST_YESTERDAY,
+    lines:[{key:'m:a',qty:'2',unit:'ML'}]});
+  await t.click('edit',{soId:'receipt-old'});
+  assert.equal(t.activeForm().end, '2026-11-22');
+  assert.equal(t.activeForm().start, '2026-11-22');
   assert.doesNotMatch(t.page.innerHTML, /Draft Barang Masuk dipulihkan/);
   await t.click('submit');
   assert.equal(t.writes.length, 1);
@@ -240,8 +233,8 @@ test('resuming a Barang Masuk edit draft keeps the original receipt date', async
   assert.equal(t.writes[0].input.start, '2026-11-22');
 });
 
-test('Stock Opname restores the laptop draft version after a phone saves, then allows a fresh edit after review', async () => {
-  const phone=runtime('phone-save'), laptop=runtime('laptop-draft');
+test('an open edit rejects a version changed by a different device after refreshing server data', async () => {
+  const phone=runtime('phone-save'), laptop=runtime('laptop-edit');
   const receipt={id:'receipt-original',type:'receipt',period_id:'period',edit_version:'v1',start:TEST_TODAY,end:TEST_TODAY,
     lines:[{key:'m:a',qty:'2',unit:'ML'}],postings:[{key:'m:a',name:'Susu',qty:2,unit:'ML'}]};
   phone.data.state.documents=[structuredClone(receipt)];
@@ -258,42 +251,33 @@ test('Stock Opname restores the laptop draft version after a phone saves, then a
   await phone.click('submit');
   assert.equal(phone.writes[0].input.edit_version,'v1');
 
-  const reloadedLaptop=runtime('laptop-new-edit');
-  reloadedLaptop.data.state.documents=[receipt];
-  reloadedLaptop.seedDraft(laptop.draft('receipt'));
-  await reloadedLaptop.click('restore');
-  await reloadedLaptop.click('submit');
-  assert.equal(reloadedLaptop.writes.length,0);
-  assert.equal(reloadedLaptop.draft('receipt').editVersion,'v1');
-  assert.equal(reloadedLaptop.draft('receipt').counts['m:a'].qty,'8');
-  assert.match(reloadedLaptop.page.innerHTML,/Tinjau Transaksi Terbaru/);
-  reloadedLaptop.confirm(false);
-  await reloadedLaptop.click('review-edit');
-  assert.match(reloadedLaptop.confirmations.at(-1),/Susu: 3 ML/);
-  assert.equal(reloadedLaptop.draft('receipt').counts['m:a'].qty,'8');
-  reloadedLaptop.confirm(true);
-  await reloadedLaptop.click('review-edit');
-  assert.equal(reloadedLaptop.draft('receipt').editVersion,'phone-save');
-  assert.equal(reloadedLaptop.draft('receipt').counts['m:a'].qty,'3');
-  assert.equal(reloadedLaptop.draft('receipt').request,'laptop-new-edit');
+  laptop.data.state.documents=[receipt];
+  await laptop.click('refresh');
+  await laptop.click('submit');
+  assert.equal(laptop.writes.length,0);
+  assert.equal(laptop.activeForm().editVersion,'v1');
+  assert.equal(laptop.activeForm().counts['m:a'].qty,'8');
+  assert.match(laptop.page.innerHTML,/Tinjau Transaksi Terbaru/);
+  laptop.confirm(false);
+  await laptop.click('review-edit');
+  assert.match(laptop.confirmations.at(-1),/Susu: 3 ML/);
+  assert.equal(laptop.activeForm().counts['m:a'].qty,'8');
+  laptop.confirm(true);
+  await laptop.click('review-edit');
+  assert.equal(laptop.activeForm().editVersion,'phone-save');
+  assert.equal(laptop.activeForm().counts['m:a'].qty,'3');
 });
 
-test('Legacy edit draft keeps its content and cannot save even when the transaction itself has no version yet', async () => {
+test('editing a pre-version transaction sends the legacy version marker', async () => {
   const t=runtime();
   t.data.state.documents=[{id:'wip',type:'production',start:TEST_TODAY,end:TEST_TODAY,lines:[{key:'w:a',qty:'2',unit:'ML'}]}];
-  t.seedDraft({id:'wip',kind:'production',start:TEST_TODAY,end:TEST_TODAY,counts:{'w:a':{qty:'9'}},request:'legacy'});
-  await t.click('restore');
+  await t.click('edit',{soId:'wip'});
+  assert.equal(t.activeForm().counts['w:a'].qty,'2');
   await t.click('submit');
-  assert.equal(t.writes.length,0);
-  assert.equal(t.draft().counts['w:a'].qty,'9');
-  assert.equal(t.draft().editVersion,undefined);
-  assert.match(t.page.innerHTML,/Versi awal draft ini tidak tersedia/);
-  await t.click('review-edit');
-  assert.equal(t.draft().editVersion,'0');
-  assert.equal(t.draft().counts['w:a'].qty,'2');
+  assert.equal(t.writes[0].input.edit_version,'0');
 });
 
-test('Stock Opname accepts an unchanged document after another transaction changes and keeps the draft on server conflict', async () => {
+test('Stock Opname accepts an unchanged document after another transaction changes and keeps the open form on a server conflict', async () => {
   const t=runtime();
   t.data.state.documents=[{id:'tx1',type:'expense',edit_version:'v1',start:TEST_TODAY,end:TEST_TODAY,lines:[{key:'m:a',qty:'2',unit:'ML'}]}];
   await t.click('edit',{soId:'tx1'});
@@ -303,8 +287,8 @@ test('Stock Opname accepts an unchanged document after another transaction chang
   t.beforeWrite(()=>{throw Object.assign(Error('Tinjau transaksi terbaru sebelum melanjutkan edit.'),{code:'SO001'});});
   await t.click('submit');
   assert.equal(t.writes[0].input.edit_version,'v1');
-  assert.equal(t.draft().counts['m:a'].qty,'7');
-  assert.equal(t.draft().editVersion,'v1');
+  assert.equal(t.activeForm().counts['m:a'].qty,'7');
+  assert.equal(t.activeForm().editVersion,'v1');
   assert.match(t.page.innerHTML,/Tinjau Transaksi Terbaru/);
 });
 
@@ -323,7 +307,7 @@ test('Barang Masuk warns about identical normalized receipts but accepts distinc
   await t.click('submit');
   assert.match(t.confirmations.at(-1),/sudah tercatat.*#12345678/);
   assert.equal(t.writes.length,0);
-  assert.equal(t.draft().counts['m:a'].qty,'1');
+  assert.equal(t.activeForm().counts['m:a'].qty,'1');
   t.confirm(true);
   await t.click('submit');
   assert.equal(t.writes.length,1);
@@ -357,67 +341,65 @@ for (const [kind, key] of [['receipt', 'm:a'], ['production', 'w:a'], ['sales', 
   });
 }
 
-test('switching forms retains each local draft and restores the selected form', async () => {
-  const t = runtime(); await t.ui.open('expense');
+test('switching filled forms confirms disposal and opens an empty form next time', async () => {
+  const t=runtime(); await t.ui.open('expense');
   await t.click('expense-add',{soItemKey:'m:a'});
-  t.input({ soKey: 'm:a', soProp: 'qty' }, '9');
+  t.input({soKey:'m:a',soProp:'qty'},'9');
+  t.confirm(false);
   await t.ui.open('receipt');
-  assert.equal(t.draft('expense').counts['m:a'].qty, '9');
+  assert.equal(t.activeForm().kind,'expense');
+  assert.equal(t.activeForm().counts['m:a'].qty,'9');
+  t.confirm(true);
+  await t.ui.open('receipt');
+  assert.equal(t.activeForm().kind,'receipt');
   await t.ui.open('expense');
-  assert.equal(t.page.innerHTML.includes('value="9"'), true);
-  assert.doesNotMatch(t.page.innerHTML, /Draft Pengeluaran dipulihkan/);
-  t.confirm(true); await t.click('submit');
-  assert.equal(t.writes[0].input.type, 'expense');
-  assert.equal(t.writes[0].input.category, 'Waste');
-  assert.equal(t.writes[0].input.lines[0].qty, '9');
+  assert.deepEqual(t.activeForm().counts,{});
+  assert.equal(t.writes.length,0);
 });
 
-test('switching blank forms does not ask to replace a draft', async () => {
+test('switching blank forms needs no confirmation', async () => {
   const t = runtime(); await t.ui.open('production');
   await t.ui.open('receipt');
   await t.click('cancel');
   await t.ui.open('sales');
   assert.equal(t.confirmations.length, 0);
-  assert.equal(t.draft('production').kind, 'production');
-  assert.equal(t.draft('receipt').kind, 'receipt');
-  assert.equal(t.draft('sales').kind, 'sales');
+  assert.equal(t.activeForm().kind, 'sales');
 });
 
 test('entered zero is still protected when changing forms', async () => {
   const t = runtime(); await t.ui.open('close');
   t.input({ soKey: 'm:a', soProp: 'qty' }, '0');
+  t.confirm(false);
   await t.ui.open('expense');
-  assert.equal(t.draft('close').counts['m:a'].qty, '0');
-  assert.equal(t.confirmations.length, 0);
+  assert.equal(t.activeForm().counts['m:a'].qty, '0');
+  assert.match(t.confirmations.at(-1), /Isian yang belum disimpan/);
 });
 
-test('reopened opname restores saved physical counts behind an empty local draft', async () => {
+test('reopened opname loads the recorded physical counts', async () => {
   const t = runtime(), p = t.data.state.periods[0];
-  await t.ui.open('close'); // Old blank draft saved before the period was reopened.
   p.status = 'reopened'; p.end = '2026-11-08';
   p.result = [{ key: 'm:a', unit: 'ML', physical: 5781 }, { key: 'w:a', unit: 'ML', physical: 0 }];
   await t.ui.open('expense');
   await t.ui.open('close');
-  assert.equal(t.draft('close').counts['m:a'].qty, '5781');
-  assert.equal(t.draft('close').counts['w:a'].qty, '0');
-  assert.equal(t.draft('close').end, '2026-11-08');
+  assert.equal(t.activeForm().counts['m:a'].qty, '5781');
+  assert.equal(t.activeForm().counts['w:a'].qty, '0');
+  assert.equal(t.activeForm().end, '2026-11-08');
   assert.doesNotMatch(t.page.innerHTML, /Draft Stock Opname dipulihkan/);
 });
 
-test('correction draft keeps edited counts and fills blank items from saved opname', async () => {
+test('refresh fills blank correction rows and keeps entered counts', async () => {
   const t = runtime(), p = t.data.state.periods[0];
   p.status = 'reopened'; p.end = '2026-11-08';
   p.result = [{ key: 'm:a', unit: 'ML', physical: 5781 }, { key: 'w:a', unit: 'ML', physical: 200 }];
   await t.ui.open('close');
   t.input({ soKey: 'm:a', soProp: 'qty' }, '0');
   t.input({ soKey: 'w:a', soProp: 'qty' }, '');
-  await t.ui.open('expense');
   p.result.push({ key: 'm:b', unit: 'GR', physical: 15 });
   t.data.catalog.push({ key: 'm:b', name: 'Bahan B', unit: 'GR', units: [{ unit: 'GR', factor: 1 }] });
-  await t.ui.open('close');
-  assert.equal(t.draft('close').counts['m:a'].qty, '0');
-  assert.equal(t.draft('close').counts['w:a'].qty, '200');
-  assert.equal(t.draft('close').counts['m:b'].qty, '15');
+  await t.click('refresh');
+  assert.equal(t.activeForm().counts['m:a'].qty, '0');
+  assert.equal(t.activeForm().counts['w:a'].qty, '200');
+  assert.equal(t.activeForm().counts['m:b'].qty, '15');
 });
 
 test('refresh restores physical counts in an already open correction form and keeps today visible in history', async () => {
@@ -429,14 +411,14 @@ test('refresh restores physical counts in an already open correction form and ke
   p.end = TEST_TODAY;
   p.result = [{ key: 'm:a', unit: 'ML', physical: 5781 }, { key: 'w:a', unit: 'ML', physical: 200 }];
   await t.click('refresh');
-  assert.equal(t.draft('close').counts['m:a'].qty, '42');
-  assert.equal(t.draft('close').counts['w:a'].qty, '200');
-  assert.equal(t.draft('close').end, TEST_TODAY);
+  assert.equal(t.activeForm().counts['m:a'].qty, '42');
+  assert.equal(t.activeForm().counts['w:a'].qty, '200');
+  assert.equal(t.activeForm().end, TEST_TODAY);
   assert.match(t.page.innerHTML, /23 November 2026/);
   assert.match(t.page.innerHTML, /value="200"/);
 });
 
-test('cancelled correction closes its old form and does not reuse its draft for the next period', async () => {
+test('cancelled correction closes its old form before the next period', async () => {
   const t = runtime(), p = t.data.state.periods[0];
   p.status = 'reopened'; p.end = '2026-11-08';
   await t.ui.open('close');
@@ -444,32 +426,33 @@ test('cancelled correction closes its old form and does not reuse its draft for 
   p.status = 'closed';
   t.data.state.periods.push({ id: 'next-period', start: '2026-11-08', status: 'active', opening: {} });
   await t.click('refresh');
-  assert.equal(t.draft('close'), undefined);
-  assert.match(t.page.innerHTML, /Koreksi opname sudah dibatalkan/);
+  assert.equal(t.activeForm(), undefined);
+  assert.match(t.page.innerHTML, /Periode opname sudah berubah/);
   assert.doesNotMatch(t.page.innerHTML, /class="so-panel so-form"/);
   await t.ui.open('close');
-  assert.equal(t.draft('close').basePeriod, 'next-period');
-  assert.equal(t.draft('close').counts['m:a'], undefined);
+  assert.equal(t.activeForm().basePeriod, 'next-period');
+  assert.equal(t.activeForm().counts['m:a'], undefined);
 });
 
-test('Pulihkan Draft also fills missing correction rows without losing edited values', async () => {
-  const t = runtime(), p = t.data.state.periods[0];
-  p.status = 'reopened'; p.end = '2026-11-08';
-  p.result = [{ key: 'm:a', unit: 'ML', physical: 5781 }, { key: 'w:a', unit: 'ML', physical: 200 }];
+test('Stock Opname resets the form across sessions and has no recovery action', async () => {
+  const t=runtime();
   await t.ui.open('close');
-  t.input({ soKey: 'm:a', soProp: 'qty' }, '42');
-  p.result.push({ key: 'm:b', unit: 'GR', physical: 15 });
-  await t.click('restore');
-  assert.equal(t.draft('close').counts['m:a'].qty, '42');
-  assert.equal(t.draft('close').counts['m:b'].qty, '15');
+  t.input({soKey:'m:a',soProp:'qty'},'42');
+  t.ui.reset();
+  await t.ui.open('close');
+  assert.equal(t.activeForm().counts['m:a'],undefined);
+  assert.doesNotMatch(t.page.innerHTML,/data-so-action="(?:draft|restore)"|soDraftStatus/);
+  assert.equal(t.storageAccesses(),0);
+  assert.equal(t.writes.length,0);
 });
 
-test('changed date alone is protected as an unfinished draft', async () => {
+test('changing just the date counts as an unsaved change', async () => {
   const t = runtime(); await t.ui.open('sales');
   t.input({ soField: 'start' }, '2026-10-20');
+  t.confirm(false);
   await t.ui.open('receipt');
-  assert.equal(t.draft('sales').start, '2026-10-20');
-  assert.equal(t.confirmations.length, 0);
+  assert.equal(t.activeForm().start, '2026-10-20');
+  assert.match(t.confirmations.at(-1), /Isian yang belum disimpan/);
 });
 
 test('transaction dates and unit selections remain available outside the Stock Opname close panel', async () => {
@@ -534,7 +517,7 @@ test('main page hides global history and each active form shows only its own his
   assert.match(t.page.innerHTML, /Riwayat Barang Masuk/);
   assert.match(t.page.innerHTML, /23 November 2026/);
   assert.doesNotMatch(t.page.innerHTML, /Riwayat Sales|22 November 2026/);
-  assert.equal(t.draft('receipt').counts['m:a'].qty, '2');
+  assert.equal(t.activeForm().counts['m:a'].qty, '2');
   await t.ui.open('sales');
   assert.match(t.page.innerHTML, /Riwayat Sales/);
   assert.match(t.page.innerHTML, /Belum ada riwayat hari ini/);
@@ -544,7 +527,7 @@ test('main page hides global history and each active form shows only its own his
   await t.ui.open('receipt');
   assert.match(t.page.innerHTML, /Riwayat Barang Masuk/);
   assert.doesNotMatch(t.page.innerHTML, /Riwayat Sales|22 November 2026/);
-  assert.equal(t.draft('receipt').counts['m:a'].qty, '2');
+  assert.deepEqual(t.activeForm().counts, {});
 });
 
 
@@ -707,28 +690,29 @@ test('resetting Stock Awal preserves transactions and requires complete manual i
   assert.equal(t.data.state.documents.length, 1);
 });
 
-test('an old device draft cannot refill Stock Awal after an external reset', async () => {
+test('an open Stock Awal form is invalidated by an external reset', async () => {
   const t = runtime(); const p = t.data.state.periods[0];
   p.status = 'opening_pending'; p.opening_reset_at = 'reset-1';
   await t.ui.open('initial'); t.input({ soKey: 'm:a', soProp: 'qty' }, '9');
-  assert.equal(t.draft('initial').counts['m:a'].qty, '9');
+  assert.equal(t.activeForm().counts['m:a'].qty, '9');
   p.opening_reset_at = 'reset-2'; t.ui.render();
-  assert.equal(t.draft('initial'), undefined);
+  assert.equal(t.activeForm(), undefined);
   await t.ui.open('initial');
   assert.doesNotMatch(t.page.innerHTML, /data-so-key="m:a"[^>]*value="9"/);
-  assert.equal(t.draft('initial').resetMarker, 'reset-2');
+  assert.equal(t.activeForm().resetMarker, 'reset-2');
 });
 
-test('storage failure keeps the form open and never claims a draft was saved', async () => {
-  const t = runtime(); await t.ui.open('expense'); t.storageFails(true);
-  t.input({ soKey: 'm:a', soProp: 'qty' }, '9');
-  await t.click('draft');
-  assert.match(t.page.innerHTML, /Penyimpanan perangkat penuh/);
-  assert.doesNotMatch(t.page.innerHTML, /Draft tersimpan di perangkat\./);
-  await t.click('cancel');
-  assert.match(t.page.innerHTML, /data-so-action="submit"/);
-  t.storageFails(false); await t.click('draft');
-  assert.equal(t.draft().counts['m:a'].qty, '9');
+test('closing a filled form asks before discarding it', async () => {
+  const t=runtime(); await t.ui.open('expense');
+  await t.click('expense-add',{soItemKey:'m:a'});
+  t.input({soKey:'m:a',soProp:'qty'},'9');
+  t.confirm(false); await t.click('cancel');
+  assert.equal(t.activeForm().counts['m:a'].qty,'9');
+  t.confirm(true); await t.click('cancel');
+  assert.equal(t.activeForm(),undefined);
+  await t.ui.open('expense');
+  assert.deepEqual(t.activeForm().counts,{});
+  assert.equal(t.writes.length,0);
 });
 
 test('Move with no active destination never submits a one-sided expense', async () => {
@@ -738,38 +722,55 @@ test('Move with no active destination never submits a one-sided expense', async 
   await t.click('submit');
   assert.equal(t.writes.length, 0);
   assert.match(t.page.innerHTML, /tujuan Move/);
-  assert.equal(t.draft().counts['m:a'].qty, '9');
+  assert.equal(t.activeForm().counts['m:a'].qty, '9');
 });
 
-test('failed transaction keeps its draft and reuses the same request on retry', async () => {
+test('failed transaction keeps the open form and reuses the same request on retry', async () => {
   const t = runtime(); await t.ui.open('expense');
   await t.click('expense-add',{soItemKey:'m:a'});
   t.input({ soKey: 'm:a', soProp: 'qty' }, '9'); t.writeFails(true);
   await t.click('submit');
-  assert.equal(t.draft().counts['m:a'].qty, '9');
+  assert.equal(t.activeForm().counts['m:a'].qty, '9');
   assert.match(t.page.innerHTML, /Koneksi terputus/);
   t.writeFails(false); await t.click('submit');
   assert.equal(t.writes[0].request, t.writes[1].request);
   assert.deepEqual(t.writes[0].input, t.writes[1].input);
-  assert.equal(t.draft('expense'), undefined);
+  assert.equal(t.activeForm(), undefined);
 });
 
-test('restored WIP draft defaults to today, retains quantities, and still blocks a closed month date', async () => {
+test('a pending Stock Awal blocks a transaction and keeps the open form available', async () => {
+  const t=runtime(); await t.ui.open('expense');
+  await t.click('expense-add',{soItemKey:'m:a'});
+  t.input({soKey:'m:a',soProp:'qty'},'2');
+  t.data.state.periods[0].status='opening_pending';
+  await t.click('refresh');
+  await t.click('submit');
+  assert.match(t.page.innerHTML,/Konfirmasi Stock Awal sebelum menyimpan transaksi/);
+  assert.doesNotMatch(t.page.innerHTML,/tersimpan sebagai draft/);
+  assert.equal(t.activeForm().counts['m:a'].qty,'2');
+  assert.equal(t.writes.length,0);
+  t.data.state.periods[0].status='active';
+  await t.click('refresh');
+  await t.click('submit');
+  assert.equal(t.writes[0].input.lines[0].qty,'2');
+});
+
+test('new WIP entry defaults to today and blocks a closed month date', async () => {
   const t=runtime();
   t.data.state.periods[0].start='2026-10-01';
   t.data.state.periods[0].status='closed';
   t.data.state.periods.push({id:'november',start:'2026-11-01',status:'active',opening:{}});
-  t.seedDraft({kind:'production',start:'2026-10-23',end:'2026-10-23',counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
   await t.ui.open('production');
-  assert.equal(t.draft('production').end,TEST_TODAY);
-  assert.equal(t.draft('production').counts['w:a'].qty,'1');
+  t.input({soKey:'w:a',soProp:'qty'},'1');
+  assert.equal(t.activeForm().end,TEST_TODAY);
+  assert.equal(t.activeForm().counts['w:a'].qty,'1');
   assert.doesNotMatch(t.page.innerHTML,/Draft Produksi WIP dipulihkan/);
   t.input({soField:'end'},'2026-10-23');
   t.ui.render();
   assert.match(t.page.innerHTML,/Tanggal 23 Oktober 2026 berada di bulan yang sudah ditutup/);
   await t.click('submit');
   assert.equal(t.writes.length,0);
-  assert.equal(t.draft('production').counts['w:a'].qty,'1');
+  assert.equal(t.activeForm().counts['w:a'].qty,'1');
   assert.match(t.toasts.at(-1),/bulan yang sudah ditutup/);
   t.input({soField:'end'},TEST_TODAY);
   await t.click('submit');
@@ -779,10 +780,10 @@ test('restored WIP draft defaults to today, retains quantities, and still blocks
 
 test('editing an existing WIP production retains its recorded date', async () => {
   const t=runtime();
-  t.data.state.documents.push({id:'production-old',type:'production',edit_version:'v1'});
-  t.seedDraft({id:'production-old',editVersion:'v1',kind:'production',start:'2026-11-22',end:'2026-11-22',counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
-  await t.ui.open('production');
-  assert.equal(t.draft('production').end,'2026-11-22');
+  t.data.state.documents.push({id:'production-old',type:'production',edit_version:'v1',start:TEST_YESTERDAY,end:TEST_YESTERDAY,
+    lines:[{key:'w:a',qty:'1',unit:'ML'}]});
+  await t.click('edit',{soId:'production-old'});
+  assert.equal(t.activeForm().end,'2026-11-22');
   await t.click('submit');
   assert.equal(t.writes[0].input.end,'2026-11-22');
 });
@@ -798,12 +799,12 @@ test('Stock Opname close form removes its duplicate ledger and date control', as
   assert.match(panel, /Isi jumlah fisik pada kolom STOK FISIK di tabel bawah/);
   assert.match(panel, /Unduh Template Kosong/);
   assert.match(panel, /Impor Excel/);
-  assert.match(panel, /Simpan Draft/);
+  assert.doesNotMatch(panel, /Simpan Draft/);
   assert.match(panel, /Tutup Form/);
   assert.match(panel, /Konfirmasi/);
   assert.match(html, /class="so-layout-table"/);
   t.input({ soKey: 'm:a', soProp: 'qty' }, '1.5');
-  assert.equal(t.draft('close').counts['m:a'].qty, '1.5');
+  assert.equal(t.activeForm().counts['m:a'].qty, '1.5');
   assert.match(html, /class="so-table-header-pill">STOK SISTEM<\/span>/);
 });
 
@@ -847,7 +848,6 @@ test('missing recipe disables its input and offers master-data navigation', asyn
 
 test('Barang Masuk places search beside date and shows quantity, unit and invoice only after selection',async()=>{
  const t=runtime();
- t.seedDraft({kind:'receipt',request:'legacy',end:TEST_TODAY,counts:{},receiptItems:[],note:'INV-2026-001'});
  await t.ui.open('receipt');
  assert.match(t.page.innerHTML,/Catat Barang Masuk/);
  assert.match(t.page.innerHTML,/<label class="flt-label" for="soReceiptSearch">Cari nama barang\.\.\.<\/label>/);
@@ -872,37 +872,33 @@ test('Barang Masuk places search beside date and shows quantity, unit and invoic
  t.input({soKey:'m:a',soProp:'qty'},'3');
  t.input({soKey:'m:a',soProp:'invoice_total'},'25000');
  t.input({soReceiptSearch:''},'gu');
- assert.equal(t.draft('receipt').counts['m:a'].invoice_total,'25000');
- assert.equal(t.draft('receipt').counts['m:a'].qty,'3');
- assert.equal(t.draft('receipt').note,'INV-2026-001');
+ assert.equal(t.activeForm().counts['m:a'].invoice_total,'25000');
+ assert.equal(t.activeForm().counts['m:a'].qty,'3');
  await t.click('submit');
  assert.equal(t.writes.at(-1).input.lines.length,1);
  assert.equal(t.writes.at(-1).input.lines[0].qty,'3');
  assert.equal(t.writes.at(-1).input.lines[0].unit,'ML');
  assert.equal(t.writes.at(-1).input.lines[0].invoice_total,'25000');
- assert.equal(t.writes.at(-1).input.lines[0].note,'INV-2026-001');
 });
 
-test('Barang Masuk preserves selected entries and invoice values in draft and edit',async()=>{
- const t=runtime();
- await t.ui.open('receipt');await t.click('receipt-add',{soItemKey:'m:a'});
- t.input({soKey:'m:a',soProp:'qty'},'3');
- t.input({soKey:'m:a',soProp:'invoice_total'},'25000');
- await t.ui.open('expense');await t.ui.open('receipt');
- assert.match(t.page.innerHTML,/value="25000"/);
- assert.deepEqual(t.draft('receipt').receiptItems,['m:a']);
- await t.click('submit');
- assert.equal(t.writes.at(-1).input.lines.length,1);
- assert.equal(t.writes.at(-1).input.lines[0].invoice_total,'25000');
+test('Barang Masuk edit preserves the recorded quantity, invoice and note', async () => {
+  const t=runtime();
+  t.data.state.documents.push({id:'receipt',type:'receipt',start:TEST_TODAY,end:TEST_TODAY,
+    lines:[{key:'m:a',qty:'3',unit:'ML',invoice_total:'25000',note:'INV-2026-001'}]});
+  await t.click('edit',{soId:'receipt'});
+  assert.match(t.page.innerHTML,/value="25000"/);
+  assert.deepEqual(t.activeForm().receiptItems,['m:a']);
+  await t.click('submit');
+  assert.deepEqual(t.writes[0].input.lines,[{key:'m:a',qty:'3',unit:'ML',invoice_total:'25000',note:'INV-2026-001'}]);
 });
 
-test('Barang Masuk removes an item from its local draft and avoids sending it',async()=>{
+test('Barang Masuk removes an item from the form and avoids sending it',async()=>{
  const t=runtime();await t.ui.open('receipt');
  await t.click('receipt-add',{soItemKey:'m:a'});
  t.input({soKey:'m:a',soProp:'qty'},'4');
  await t.click('receipt-remove',{soItemKey:'m:a'});
- assert.equal(t.draft('receipt').counts['m:a'],undefined);
- assert.equal(t.draft('receipt').receiptItems.length,0);
+ assert.equal(t.activeForm().counts['m:a'],undefined);
+ assert.equal(t.activeForm().receiptItems.length,0);
  assert.doesNotMatch(t.page.innerHTML,/class="so-receipt-extra-item"|data-so-prop="qty"|data-so-prop="invoice_total"/);
  await t.click('submit');
  assert.equal(t.writes.length,0);
@@ -988,8 +984,8 @@ test('selecting a receipt item expands only its card without replacing the form 
  await t.click('receipt-add',{soItemKey:'m:b'});
  assert.equal(t.pageRenders(),renders);
  assert.match(parts.inserted[1].html,/<strong>Gula<\/strong>/);
- assert.equal(t.draft('receipt').counts['m:a'].invoice_total,'25000');
- assert.deepEqual(t.draft('receipt').receiptItems,['m:b','m:a']);
+ assert.equal(t.activeForm().counts['m:a'].invoice_total,'25000');
+ assert.deepEqual(t.activeForm().receiptItems,['m:b','m:a']);
  const css=contentsOfStockOpnameStyles();
  assert.match(css,/\.so-receipt-reveal \{[^}]*grid-template-rows: 0fr;[^}]*transition: grid-template-rows \.22s/);
  assert.match(css,/\.so-receipt-reveal\.is-visible \{[^}]*grid-template-rows: 1fr/);
@@ -1028,7 +1024,7 @@ test('editable history exposes text-only Edit and Batalkan actions on every acti
  assert.match(html,/class="so-history-link" data-so-action="edit" data-so-id="receipt-current"/);
  assert.match(html,/class="so-history-link" data-so-action="void" data-so-id="receipt-current"/);
  await t.click('edit',{soId:'receipt-legacy'});
- assert.equal(t.draft('receipt').id,'receipt-legacy');
+ assert.equal(t.activeForm().id,'receipt-legacy');
 });
 
 test('daily expense history distinguishes inward adjustments from outward expenses',async()=>{
@@ -1070,32 +1066,30 @@ test('Barang Masuk dropdown preserves quantity and submits selected unit', async
   assert.match(t.page.innerHTML, /data-so-value="ML" aria-pressed="true"/);
   t.input({soKey:'m:a',soProp:'qty'},'2');
   await t.click('unit-option',{soKey:'m:a',soValue:'LITER'});
-  assert.equal(t.draft('receipt').counts['m:a'].qty,'2');
-  assert.equal(t.draft('receipt').counts['m:a'].unit,'LITER');
+  assert.equal(t.activeForm().counts['m:a'].qty,'2');
+  assert.equal(t.activeForm().counts['m:a'].unit,'LITER');
   assert.match(t.page.innerHTML, /data-so-value="LITER" aria-pressed="true"/);
   await t.click('submit');
   assert.equal(t.writes.at(-1).input.lines[0].unit,'LITER');
 });
 
-test('Excel import replaces draft only after approval and never writes a transaction', async () => {
+test('Excel import replaces form values only after approval and never writes a transaction', async () => {
   const t=runtime(); await t.ui.open('sales');
   t.input({soKey:'s:a',soProp:'qty'},'2');
   t.setExcel({readFile:async()=>({'s:a':{qty:'9'}})});
   t.confirm(false); await t.importFile({});
-  assert.equal(t.draft('sales').counts['s:a'].qty,'2');
+  assert.equal(t.activeForm().counts['s:a'].qty,'2');
   t.confirm(true); await t.importFile({});
-  assert.equal(t.draft('sales').counts['s:a'].qty,'9');
+  assert.equal(t.activeForm().counts['s:a'].qty,'9');
   assert.equal(t.writes.length,0);
 });
 
-test('Excel import preserves existing draft if validation or storage fails', async () => {
+test('Excel import preserves existing form values if file validation fails', async () => {
   const t=runtime(); await t.ui.open('sales');
   t.input({soKey:'s:a',soProp:'qty'},'2');
   t.setExcel({readFile:async()=>{throw Error('File tidak cocok');}});
-  await t.importFile({}); assert.equal(t.draft('sales').counts['s:a'].qty,'2');
-  t.setExcel({readFile:async()=>({'s:a':{qty:'9'}})});
-  t.storageFails(true); await t.importFile({});
-  assert.equal(t.draft('sales').counts['s:a'].qty,'2');
+  await t.importFile({}); assert.equal(t.activeForm().counts['s:a'].qty,'2');
+  assert.match(t.page.innerHTML,/File tidak cocok/);
   assert.equal(t.writes.length,0);
 });
 
@@ -1112,7 +1106,7 @@ test('Stock Opname notifies when Excel is ready, imported, rejected, and saved',
   await t.click('excel-form');
   await t.click('excel-close', { soId: p.id });
   await t.importFile({});
-  assert.deepEqual(t.toasts, ['Template Excel siap diunduh.', 'Hasil Excel siap diunduh.', '2 jumlah masuk ke draft.']);
+  assert.deepEqual(t.toasts, ['Template Excel siap diunduh.', 'Hasil Excel siap diunduh.', '2 jumlah masuk ke form.']);
   assert.equal(t.writes.length, 0);
   t.setExcel({ exportFile: async () => { throw Error('Download ditolak.'); } });
   await t.click('excel-form');
@@ -1121,11 +1115,11 @@ test('Stock Opname notifies when Excel is ready, imported, rejected, and saved',
   await t.importFile({});
   assert.match(t.page.innerHTML, /Rumus tidak didukung\./);
   assert.match(t.toasts.at(-1), /Impor Excel gagal/);
-  assert.equal(t.draft('close').counts['m:a'].qty, '9');
+  assert.equal(t.activeForm().counts['m:a'].qty, '9');
   t.writeFails(true);
   await t.click('submit');
   assert.match(t.toasts.at(-1), /Gagal menyimpan/);
-  assert.equal(t.draft('close').counts['m:a'].qty, '9');
+  assert.equal(t.activeForm().counts['m:a'].qty, '9');
   t.writeFails(false);
   await t.click('submit');
   assert.equal(t.toasts.at(-1), 'Stock Opname selesai dan tersimpan.');
@@ -1200,7 +1194,7 @@ test('A delayed save keeps progress visible and blocks dismissal and duplicate s
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(dialog.open, false);
   assert.match(t.toasts.at(-1), /Gagal menyimpan transaksi/);
-  assert.equal(t.draft('production').counts['w:a'].qty, '2');
+  assert.equal(t.activeForm().counts['w:a'].qty, '2');
   t.writeFails(false);
   await t.click('submit');
   assert.equal(t.writes[1].request, t.writes[0].request);
@@ -1289,26 +1283,24 @@ test('Stock Opname confirms cancellation, Move adjustment, and period actions', 
 
   t.data.state.periods[0].status = 'closed';
   await t.click('activate');
-  assert.equal(t.toasts.at(-1), 'Stock Awal dikonfirmasi. Draft transaksi dapat dipulihkan dan disimpan.');
+  assert.equal(t.toasts.at(-1), 'Stock Awal dikonfirmasi. Transaksi sekarang bisa disimpan.');
 
   t.data.state.periods[0].status = 'reopened';
   await t.click('reset-opening');
   assert.match(t.toasts.at(-1), /Stock Awal dikosongkan/);
 });
 
-test('Stock Opname reports the committed transaction if local draft cleanup fails', async () => {
-  const t = runtime();
-  await t.ui.open('sales');
-  t.input({ soKey: 's:a', soProp: 'qty' }, '2');
-  t.clearDraftFails(true);
+test('saving a transaction works without access to browser storage', async () => {
+  const t=runtime(); await t.ui.open('sales');
+  t.input({soKey:'s:a',soProp:'qty'},'2');
   await t.click('submit');
-  assert.equal(t.writes.length, 1);
-  assert.match(t.toasts.at(-1), /Sales berhasil disimpan/);
-  assert.match(t.toasts.at(-1), /Draft lama masih tersimpan di perangkat/);
-  assert.doesNotMatch(t.toasts.at(-1), /Gagal menyimpan/);
+  assert.equal(t.storageAccesses(),0);
+  assert.equal(t.writes.length,1);
+  assert.equal(t.activeForm(),undefined);
+  assert.match(t.toasts.at(-1),/Sales berhasil disimpan/);
 });
 
-test('opname template leaves physical counts blank even when the draft is filled', async () => {
+test('opname template leaves physical counts blank even when the form is filled', async () => {
   const t=runtime(); await t.ui.open('close');
   t.input({soKey:'m:a',soProp:'qty'},'42');
   let exported; t.setExcel({exportFile:async value=>{exported=value;}});
@@ -1316,11 +1308,11 @@ test('opname template leaves physical counts blank even when the draft is filled
   assert.equal(exported.kind,'close');
   assert.equal(exported.rows.find(row=>row.key==='m:a').qty,'');
   assert.equal(exported.rows.find(row=>row.key==='m:a').unit,'ML');
-  assert.equal(t.draft('close').counts['m:a'].qty,'42');
+  assert.equal(t.activeForm().counts['m:a'].qty,'42');
   assert.equal(t.writes.length,0);
 });
 
-test('sales template leaves quantities blank even when the draft is filled', async () => {
+test('sales template leaves quantities blank even when the form is filled', async () => {
   const t=runtime(); await t.ui.open('sales');
   t.input({soKey:'s:a',soProp:'qty'},'42');
   let exported; t.setExcel({exportFile:async value=>{exported=value;}});
@@ -1328,11 +1320,11 @@ test('sales template leaves quantities blank even when the draft is filled', asy
   assert.equal(exported.kind,'sales');
   assert.equal(exported.rows.find(row=>row.key==='s:a').qty,'');
   assert.equal(exported.rows.find(row=>row.key==='s:a').name,'Menu');
-  assert.equal(t.draft('sales').counts['s:a'].qty,'42');
+  assert.equal(t.activeForm().counts['s:a'].qty,'42');
   assert.equal(t.writes.length,0);
 });
 
-test('feature history is isolated and switching forms preserves each local draft', async () => {
+test('feature history stays isolated when switching forms', async () => {
   const t=runtime();
   t.data.state.documents=[
     {id:'expense-history',period_id:'period',type:'expense',category:'Waste',start:dateOffset(3),end:dateOffset(3),postings:[{key:'m:a',name:'Susu',qty:-4,unit:'ML'}]},
@@ -1346,7 +1338,7 @@ test('feature history is isolated and switching forms preserves each local draft
   await t.ui.open('expense');
   assert.match(t.page.innerHTML,/Riwayat Pengeluaran/);
   assert.doesNotMatch(t.page.innerHTML,/Riwayat Sales|Riwayat Produksi WIP/);
-  assert.equal(t.draft('sales').counts['s:a'].qty,'12');
+  assert.equal(t.activeForm().counts['s:a'],undefined);
   await t.ui.open('production');
   assert.match(t.page.innerHTML,/Riwayat Produksi WIP/);
   assert.doesNotMatch(t.page.innerHTML,/Riwayat Sales|Riwayat Pengeluaran/);
@@ -1359,7 +1351,7 @@ test('Pengeluaran search results become visible while typing and redundant notic
  const t=runtime(); await t.ui.open('expense');
  assert.doesNotMatch(t.page.innerHTML,/Belum ada barang dipilih/);
  assert.match(t.page.innerHTML,/data-so-expense-results[^>]*><\/div>/);
- assert.match(t.page.innerHTML,/id="soDraftStatus"/);
+ assert.doesNotMatch(t.page.innerHTML,/id="soDraftStatus"/);
  t.input({soExpenseSearch:''},'su');
  assert.equal(t.expenseSearchVisible(),true);
  assert.match(t.searchResults.innerHTML,/data-so-item-key="m:a"/);
@@ -1377,57 +1369,66 @@ test('Pengeluaran searches and selects materials and WIP one by one', async () =
  t.input({soExpenseSearch:''},'wip'); assert.match(t.searchResults.innerHTML,/data-so-item-key="w:a"/);
  await t.click('expense-add',{soItemKey:'w:a'}); t.input({soKey:'w:a',soProp:'qty'},'3');
  await t.click('expense-add',{soItemKey:'w:a'});
- assert.deepEqual(t.draft('expense').expenseItems,['m:a','w:a']);
+ assert.deepEqual(t.activeForm().expenseItems,['m:a','w:a']);
  await t.click('submit');
  assert.equal(t.writes[0].input.lines.length,2);
  assert.equal(t.writes[0].input.lines[0].qty,'5'); assert.equal(t.writes[0].input.lines[1].qty,'3');
 });
 
-test('legacy expense drafts restore pre-existing materials and WIP', async () => {
- const t=runtime(); t.seedDraft({kind:'expense',request:'legacy',counts:{'m:a':{qty:'7',unit:'ML'},'w:a':{qty:'0',unit:'ML'}},mapping:{},category:'Waste',start:'2026-11-01',end:'2026-11-01'});
- await t.ui.open('expense');
- assert.match(t.page.innerHTML,/aria-label="Pengeluaran Susu" value="7"/);
- assert.match(t.page.innerHTML,/aria-label="Pengeluaran WIP" value="0"/);
- await t.click('submit'); assert.equal(t.writes[0].input.lines[0].qty,'7');
- assert.equal(t.writes[0].input.end,'2026-11-01');
+test('editing Pengeluaran loads recorded material and WIP lines', async () => {
+  const t=runtime();
+  t.data.state.documents.push({id:'expense',type:'expense',start:'2026-11-01',end:'2026-11-01',
+    lines:[{key:'m:a',qty:'7',unit:'ML'},{key:'w:a',qty:'0',unit:'ML'}]});
+  await t.click('edit',{soId:'expense'});
+  assert.match(t.page.innerHTML,/aria-label="Pengeluaran Susu" value="7"/);
+  assert.match(t.page.innerHTML,/aria-label="Pengeluaran WIP" value="0"/);
+  await t.click('submit');
+  assert.equal(t.writes[0].input.lines[0].qty,'7');
+  assert.equal(t.writes[0].input.end,'2026-11-01');
 });
 
-test('opening Pengeluaran with an untouched draft uses the current Jakarta date', async () => {
- const t=runtime();
- t.seedDraft({kind:'expense',request:'draft',counts:{},mapping:{},category:'Waste',start:TEST_YESTERDAY,end:TEST_YESTERDAY,touched:false});
- await t.ui.open('expense');
- assert.equal(t.draft('expense').start,TEST_TODAY);
- assert.equal(t.draft('expense').end,TEST_TODAY);
- assert.match(t.page.innerHTML,/data-so-field="end"[^>]*><span>23 November 2026<\/span>/);
- assert.equal(t.writes.length,0);
+test('reopening a fresh Pengeluaran form starts on today', async () => {
+  const t=runtime(); await t.ui.open('expense');
+  t.input({soField:'end'},TEST_YESTERDAY);
+  await t.click('cancel');
+  await t.ui.open('expense');
+  assert.equal(t.activeForm().start,TEST_TODAY);
+  assert.equal(t.activeForm().end,TEST_TODAY);
+  assert.match(t.page.innerHTML,/data-so-field="end"[^>]*><span>23 November 2026<\/span>/);
+  assert.equal(t.writes.length,0);
 });
 
-test('opening Pengeluaran preserves an intentionally selected date without item quantities', async () => {
- const t=runtime();
- t.seedDraft({kind:'expense',request:'draft',counts:{},mapping:{},category:'Waste',start:TEST_TODAY,end:TEST_YESTERDAY,touched:true});
- await t.ui.open('expense');
- assert.match(t.page.innerHTML,/data-so-field="end"[^>]*><span>22 November 2026<\/span>/);
- assert.equal(t.draft('expense').end,TEST_YESTERDAY);
+test('refresh keeps the selected date of the open Pengeluaran form', async () => {
+  const t=runtime(); await t.ui.open('expense');
+  t.input({soField:'end'},TEST_YESTERDAY);
+  await t.click('refresh');
+  assert.match(t.page.innerHTML,/data-so-field="end"[^>]*><span>22 November 2026<\/span>/);
+  assert.equal(t.activeForm().end,TEST_YESTERDAY);
 });
 
-test('removing an expense item clears only its draft values and Move mapping', async () => {
+test('removing an expense item clears only its form values and Move mapping', async () => {
  const t=runtime(); await t.ui.open('expense');
  await t.click('expense-add',{soItemKey:'m:a'}); await t.click('expense-add',{soItemKey:'w:a'});
  const itemRow=t.page.innerHTML.match(/<tr><td><strong>Susu<\/strong>[\s\S]*?<\/tr>/)?.[0]||'';
  assert.match(itemRow,/<td data-so-label="Satuan"><button [^>]*data-so-action="expense-remove"[^>]*>Hapus<\/button><details class="so-unit-dropdown"/);
  t.input({soKey:'m:a',soProp:'qty'},'5'); t.input({soKey:'w:a',soProp:'qty'},'3');
  t.input({soMap:'m:a'},'m:destination'); await t.click('expense-remove',{soItemKey:'m:a'});
- assert.equal(t.draft('expense').counts['m:a'],undefined);
- assert.equal(t.draft('expense').mapping['m:a'],undefined);
- assert.equal(t.draft('expense').counts['w:a'].qty,'3');
+ assert.equal(t.activeForm().counts['m:a'],undefined);
+ assert.equal(t.activeForm().mapping['m:a'],undefined);
+ assert.equal(t.activeForm().counts['w:a'].qty,'3');
  await t.click('submit'); assert.equal(t.writes[0].input.lines.length,1);
  assert.equal(t.writes[0].input.lines[0].key,'w:a');
 });
 
 test('Move keeps selected item, destination and mapping when submitting', async () => {
  const t=runtime(); t.data.targets=[{id:'destination',name:'Outlet'}];
- t.seedDraft({kind:'expense',request:'move',counts:{'m:a':{qty:'5',unit:'ML'}},mapping:{'m:a':'m:destination'},category:'Move',target:'destination',start:'2026-11-01',end:'2026-11-01'});
- await t.ui.open('expense'); await t.click('submit');
+ await t.ui.open('expense');
+ await t.click('expense-category',{soValue:'Move'});
+ await t.click('expense-add',{soItemKey:'m:a'});
+ t.input({soField:'target'},'destination');
+ t.input({soKey:'m:a',soProp:'qty'},'5');
+ t.input({soMap:'m:a'},'m:destination');
+ await t.click('submit');
  assert.equal(t.writes[0].input.target,'destination');
  assert.equal(t.writes[0].input.mapping[0].target,'m:destination');
   assert.equal(t.writes[0].input.lines[0].qty,'5');
@@ -1441,8 +1442,8 @@ test('expense category uses in-page options and selection preserves selected ite
  assert.doesNotMatch(t.page.innerHTML, /data-so-field="category" data-so-title="Pilih kategori"/);
  await t.click('expense-add',{soItemKey:'m:a'}); t.input({soKey:'m:a',soProp:'qty'},'5');
  await t.click('expense-category',{soValue:'Kalibrasi'});
- assert.equal(t.draft('expense').category,'Kalibrasi');
- assert.equal(t.draft('expense').counts['m:a'].qty,'5');
+ assert.equal(t.activeForm().category,'Kalibrasi');
+ assert.equal(t.activeForm().counts['m:a'].qty,'5');
  assert.match(t.page.innerHTML, /data-so-value="Kalibrasi" aria-pressed="true"/);
  await t.click('submit'); assert.equal(t.writes[0].input.category,'Kalibrasi');
 });
@@ -1453,7 +1454,7 @@ test('selecting Move via in-page category retains safeguards', async () => {
  await t.click('expense-category',{soValue:'Move'});
  assert.match(t.page.innerHTML,/Belum ada outlet\/divisi tujuan yang aktif/);
  await t.click('submit'); assert.equal(t.writes.length,0);
- assert.equal(t.draft('expense').counts['m:a'].qty,'5');
+ assert.equal(t.activeForm().counts['m:a'].qty,'5');
 });
 
 test('expense selection updates form sections without replacing page or form', async () => {
@@ -1466,9 +1467,9 @@ test('expense selection updates form sections without replacing page or form', a
  assert.equal(t.pageRenders(),before); assert.match(t.parts.toolbar.innerHTML,/Belum ada outlet/);
  await t.click('unit-option',{soKey:'m:a',soValue:'Botol'});
  assert.equal(t.pageRenders(),before);
- assert.equal(t.draft('expense').counts['m:a'].qty,'4');
- assert.equal(t.draft('expense').counts['m:a'].unit,'Botol');
- assert.equal(t.draft('expense').category,'Move');
+ assert.equal(t.activeForm().counts['m:a'].qty,'4');
+ assert.equal(t.activeForm().counts['m:a'].unit,'Botol');
+ assert.equal(t.activeForm().category,'Move');
  assert.equal(t.writes.length,0);
 });
 
@@ -1480,7 +1481,7 @@ test('Stock Opname table uses lime header pills and inline physical counts durin
   assert.match(t.page.innerHTML, /class="so-table-header-pill">STOK FISIK<\/span>/);
   assert.match(t.page.innerHTML, /class="so-physical-input"[^>]*data-so-key="m:a"[^>]*placeholder="Isi"/);
   t.input({soKey:'m:a',soProp:'qty'},'17');
-  assert.equal(t.draft('close').counts['m:a'].qty,'17');
+  assert.equal(t.activeForm().counts['m:a'].qty,'17');
   assert.match(t.page.innerHTML, /so-layout-ledger/);
 });
 
@@ -1703,9 +1704,9 @@ test('reopened calendar counts submit the original physical quantities and count
       result: [{ key: 'm:a', unit: 'ML', physical: 7 }, { key: 'w:a', unit: 'ML', physical: 5 }]
     });
     await t.ui.open('close');
-    assert.equal(t.draft('close').end, countedAt);
-    assert.equal(t.draft('close').counts['m:a'].qty, '10');
-    assert.equal(t.draft('close').counts['w:a'].qty, '0');
+    assert.equal(t.activeForm().end, countedAt);
+    assert.equal(t.activeForm().counts['m:a'].qty, '10');
+    assert.equal(t.activeForm().counts['w:a'].qty, '0');
     await t.click('submit');
     assert.equal(t.writes.length, 1);
     assert.equal(t.writes[0].input.month, start);
@@ -1714,28 +1715,18 @@ test('reopened calendar counts submit the original physical quantities and count
   }
 });
 
-test('correction draft recovery fixes its date without discarding entered counts', async () => {
-  const t = runtime(), p = t.data.state.periods[0];
-  Object.assign(p, {
-    end: '2026-11-30', counted_at: '2026-11-20', status: 'reopened',
-    physical: { 'm:a': 10, 'w:a': 0 },
-    result: [{ key: 'm:a', unit: 'ML', physical: 7 }, { key: 'w:a', unit: 'ML', physical: 5 }]
-  });
-  const draft = { kind: 'close', request: 'correction', basePeriod: p.id, end: p.end, counts: { 'm:a': { qty: '42', unit: 'ML' }, 'w:a': { qty: '', unit: 'ML' } } };
-  t.seedDraft(draft);
+test('refresh syncs the actual count date without replacing quantities entered in a correction', async () => {
+  const t=runtime(), p=t.data.state.periods[0];
+  Object.assign(p,{end:'2026-11-30',counted_at:'2026-11-20',status:'reopened',
+    physical:{'m:a':10,'w:a':0},result:[{key:'m:a',unit:'ML',physical:7},{key:'w:a',unit:'ML',physical:5}]});
   await t.ui.open('close');
-  assert.equal(t.draft('close').end, p.counted_at);
-  assert.equal(t.draft('close').counts['m:a'].qty, '42');
-  assert.equal(t.draft('close').counts['w:a'].qty, '0');
-  p.counted_at = '2026-11-21';
+  t.input({soKey:'m:a',soProp:'qty'},'42');
+  t.input({soKey:'w:a',soProp:'qty'},'');
+  p.counted_at='2026-11-21';
   await t.click('refresh');
-  assert.equal(t.draft('close').end, p.counted_at);
-  assert.equal(t.draft('close').counts['m:a'].qty, '42');
-  t.seedDraft(draft);
-  await t.click('restore');
-  assert.equal(t.draft('close').end, p.counted_at);
-  assert.equal(t.draft('close').counts['m:a'].qty, '42');
-  assert.equal(t.draft('close').counts['w:a'].qty, '0');
+  assert.equal(t.activeForm().end,p.counted_at);
+  assert.equal(t.activeForm().counts['m:a'].qty,'42');
+  assert.equal(t.activeForm().counts['w:a'].qty,'0');
 });
 
 
@@ -1747,7 +1738,7 @@ test('Stock Opname close targets the month selected in the navigator', async () 
   await t.click('month-prev');
   assert.match(t.page.innerHTML, /November 2026/);
   await t.ui.open('close');
-  const documentDate = t.draft('close').end;
+  const documentDate = t.activeForm().end;
   t.input({ soKey: 'm:a', soProp: 'qty' }, '1');
   t.input({ soKey: 'w:a', soProp: 'qty' }, '0');
   await t.click('submit');
@@ -1765,8 +1756,8 @@ test('Sales form rejects a date range that crosses a calendar month before writi
   await t.click('submit');
   assert.equal(t.writes.length, 0);
   assert.match(t.page.innerHTML, /Rentang Sales tidak boleh melewati pergantian bulan/);
-  assert.equal(t.draft('sales').start, '2026-11-30');
-  assert.equal(t.draft('sales').end, '2026-12-01');
+  assert.equal(t.activeForm().start, '2026-11-30');
+  assert.equal(t.activeForm().end, '2026-12-01');
 });
 
 test('Sales form accepts a date range contained within one calendar month', async () => {
@@ -1801,19 +1792,20 @@ test('Stock Opname opens the Jakarta calendar month even when an older correctio
   assert.equal(t.writes[0].input.end, TEST_TODAY);
 });
 
-test('count drafts survive switching months and can be restored in their own period', async () => {
-  const t = runtime();
-  t.data.state.periods.unshift({ id: 'oct', start: '2026-10-01', status: 'reopened', opening: {} });
+test('switching months discards an unsaved count only after confirmation', async () => {
+  const t=runtime();
+  t.data.state.periods.unshift({id:'oct',start:'2026-10-01',status:'reopened',opening:{}});
   await t.click('month-prev');
   await t.ui.open('close');
-  t.input({ soKey: 'm:a', soProp: 'qty' }, '48');
-  await t.click('month-next');
-  t.confirm(false);
-  assert.equal(await t.ui.open('close'), false);
-  assert.equal(t.draft('close').counts['m:a'].qty, '48');
-  await t.click('restore');
-  assert.match(t.page.innerHTML, /so-month-name">Oktober 2026/);
-  assert.match(t.page.innerHTML, /data-so-key="m:a"[^>]*value="48"/);
+  t.input({soKey:'m:a',soProp:'qty'},'48');
+  t.confirm(false); await t.click('month-next');
+  assert.equal(t.activeForm().counts['m:a'].qty,'48');
+  assert.match(t.page.innerHTML,/so-month-name">Oktober 2026/);
+  t.confirm(true); await t.click('month-next');
+  assert.equal(t.activeForm(),undefined);
+  await t.click('month-prev');
+  await t.ui.open('close');
+  assert.deepEqual(t.activeForm().counts,{});
 });
 
 test('an open count cannot close a provisional month while its predecessor is being corrected', async () => {
@@ -1827,7 +1819,7 @@ test('an open count cannot close a provisional month while its predecessor is be
   await t.click('submit');
   assert.equal(t.writes.length, 0);
   assert.match(t.page.innerHTML, /Selesaikan koreksi Oktober 2026 sebelum menutup November 2026/);
-  assert.equal(t.draft('close').counts['w:a'].qty, '0');
+  assert.equal(t.activeForm().counts['w:a'].qty, '0');
 });
 
 test('Barang Masuk saves to an active transaction month even when an older closed month is displayed', async () => {
@@ -1858,7 +1850,7 @@ test('closing an initial period started mid-month sends the calendar month key',
   assert.equal(t.writes[0].input.month, '2026-11-01');
 });
 
-test('history resumes an existing edit draft and hides actions on an adjusted Move', async () => {
+test('history opens the recorded transaction after discarding an edit and hides actions on an adjusted Move', async () => {
   const t = runtime();
   const base = { period_id: 'period', type: 'expense', category: 'Move', start: TEST_TODAY, end: TEST_TODAY };
   t.data.state.documents = [
@@ -1873,7 +1865,7 @@ test('history resumes an existing edit draft and hides actions on an adjusted Mo
   await t.click('cancel');
   await t.ui.open('expense');
   await t.click('edit', { soId: 'waste-edit' });
-  assert.equal(t.draft('expense').counts['m:a'].qty, '7');
+  assert.equal(t.activeForm().counts['m:a'].qty, '5');
 });
 
 test('Stock Opname notices stay compact and do not render as large colored cards', () => {
@@ -1881,7 +1873,6 @@ test('Stock Opname notices stay compact and do not render as large colored cards
   assert.match(css, /\.so-notice\s*\{[^}]*padding:\s*0;[^}]*background:\s*transparent;[^}]*border:\s*0;/);
   assert.match(css, /\.so-warning\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;[^}]*color:/);
   assert.match(css, /\.so-form-head p\s*\{[^}]*font-size:\s*12px;[^}]*line-height:\s*1\.45;/);
-  assert.match(css, /\.so-status\s*\{[^}]*font-size:\s*11px;[^}]*line-height:\s*1\.4;/);
 });
 
 test('Stock Opname feature forms do not show explanatory text beneath the title', async () => {
@@ -1947,5 +1938,5 @@ test('WIP item cards keep output totals and source actions without listing consu
  assert.equal((history.match(/data-so-action="edit"/g)||[]).length,2);
  assert.match(history,/data-lucide="pencil"/);
  await t.click('edit',{soId:'production-11111111'});
- assert.equal(t.draft('production').id,'production-11111111');
+ assert.equal(t.activeForm().id,'production-11111111');
 });
