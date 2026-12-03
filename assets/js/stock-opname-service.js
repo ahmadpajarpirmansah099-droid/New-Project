@@ -1,8 +1,8 @@
 (function(root) {
   'use strict';
-  let client, context, data, generation=0;
+  let client, context, data, acknowledgedRevision, generation=0;
   const copy=v=>JSON.parse(JSON.stringify(v));
-  function reset(){generation++;client=null;context=null;data=null;}
+  function reset(){generation++;client=null;context=null;data=null;acknowledgedRevision=null;}
   async function initialize(c,ctx){reset();client=c;context=copy(ctx);const token=generation;
     const result=await c.from('stock_opname_scopes').select('division_id,enabled').eq('division_id',ctx.activeDivisionId).maybeSingle();
     if(token!==generation)return;
@@ -25,16 +25,22 @@
     }
     return res.data;
   }
-  async function read(){const result=await rpc('stock_opname_read',{division:context.activeDivisionId});data={...data,...result};return data;}
-  async function write(action,input,request){
-    const result=await rpc('stock_opname_write',{division:context.activeDivisionId,expected_revision:data.revision,request,action,input});
-    data={...data,...result};return data;
+  function needsRefresh(){return acknowledgedRevision!=null;}
+  async function read(){
+    const result=await rpc('stock_opname_read',{division:context.activeDivisionId});
+    if(needsRefresh()&&!(result?.revision>=acknowledgedRevision))throw Error('Data Stock Opname terbaru belum tersedia.');
+    data={...data,...result};acknowledgedRevision=null;return data;
   }
-  async function resetOpening(action,input,request){
-    const result=await rpc('stock_opname_reset_opening',{division:context.activeDivisionId,expected_revision:data.revision,request,action,input});
-    data={...data,...result};return data;
+  async function mutate(name,action,input,request){
+    if(needsRefresh())throw Error('Muat ulang data Stock Opname sebelum melanjutkan.');
+    const result=await rpc(name,{division:context.activeDivisionId,expected_revision:data.revision,request,action,input:{...input,_ack_only:true}});
+    if(result?.write_confirmed===true)acknowledgedRevision=result.revision;
+    else data={...data,...result};
+    return result;
   }
+  async function write(action,input,request){return mutate('stock_opname_write',action,input,request);}
+  async function resetOpening(action,input,request){return mutate('stock_opname_reset_opening',action,input,request);}
   async function configure(enabled){await rpc('stock_opname_configure',{division:context.activeDivisionId,enabled});data.enabled=enabled;}
   async function targetCatalog(destination){return rpc('stock_opname_target_catalog',{origin:context.activeDivisionId,destination});}
-  root.StockOpnameService={initialize,reset,current,available,read,write,resetOpening,configure,targetCatalog};
+  root.StockOpnameService={initialize,reset,current,available,read,needsRefresh,write,resetOpening,configure,targetCatalog};
 })(window);

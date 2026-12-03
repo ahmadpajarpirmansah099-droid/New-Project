@@ -21,7 +21,34 @@ await assert.rejects(s.write('save',{},'id'),{code:'SO001',message:'Tinjau trans
 assert.equal(s.current().revision,7);
 });
 test('write passes optimistic revision and idempotency ID to server',async()=>{
-const w=runtime(),s=w.StockOpnameService,calls=[];await s.initialize(client('a',async(name,args)=>{calls.push({name,args});return {data:{state:{periods:[],documents:[]},revision:3}};}),ctx);await s.write('close',{date:'2026-11-01'},'request');const c=calls.at(-1);assert.equal(c.name,'stock_opname_write');assert.equal(c.args.expected_revision,3);assert.equal(c.args.request,'request');assert.equal(c.args.division,'d');
+const w=runtime(),s=w.StockOpnameService,calls=[];await s.initialize(client('a',async(name,args)=>{calls.push({name,args});return {data:{state:{periods:[],documents:[]},revision:3}};}),ctx);await s.write('close',{date:'2026-11-01'},'request');const c=calls.at(-1);assert.equal(c.name,'stock_opname_write');assert.equal(c.args.expected_revision,3);assert.equal(c.args.request,'request');assert.equal(c.args.division,'d');assert.equal(c.args.input._ack_only,true);assert.equal(s.needsRefresh(),false);
+});
+test('both write RPCs require a read at or after the acknowledged revision before saving again', async () => {
+  const s=runtime().StockOpnameService;
+  const calls=[];
+  let revision=1;
+  await s.initialize(client('a',async(name,args)=>{
+    calls.push({name,args});
+    if(name==='stock_opname_read')return {data:{state:{periods:[],documents:[]},revision}};
+    assert.equal(args.input._ack_only,true);
+    return {data:{write_confirmed:true,revision:revision+1}};
+  }),ctx);
+  for(const [action,name] of [['write','stock_opname_write'],['resetOpening','stock_opname_reset_opening']]){
+    const result=await s[action]('save',{},'request');
+    assert.equal(result.revision,revision+1);
+    assert.equal(calls.at(-1).name,name);
+    assert.equal(s.current().revision,revision);
+    assert.equal(s.needsRefresh(),true);
+    const callCount=calls.length;
+    await assert.rejects(s.write('save',{},'other'),/Muat ulang/);
+    assert.equal(calls.length,callCount);
+    await assert.rejects(s.read(),/belum tersedia/);
+    assert.equal(s.needsRefresh(),true);
+    revision++;
+    await s.read();
+    assert.equal(s.current().revision,revision);
+    assert.equal(s.needsRefresh(),false);
+  }
 });
 test('developer config does not load operational records',async()=>{
 const w=runtime(),s=w.StockOpnameService;await s.initialize(client('a',()=>{throw Error('unexpected operational read');}),{...ctx,role:'developer'});assert.equal(s.current().developer,true);assert.equal(s.current().state,undefined);

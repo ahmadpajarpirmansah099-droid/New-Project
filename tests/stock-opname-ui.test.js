@@ -40,6 +40,7 @@ function runtime(requestId='request') {
   const searchContainer = { classList: { toggle(name, force) { if (force) searchContainerClasses.add(name); else searchContainerClasses.delete(name); }, contains(name) { return searchContainerClasses.has(name); } }, querySelector: () => searchResults };
   let allowConfirm = true, writeFails = false, storageAccesses = 0;
   let lastDialog, beforeWrite = async () => {}, refreshMaster = async () => {};
+  let readAfterWrite, awaitingStock = false;
   const data = {
     state: { periods: [{ id: 'period', start: '2026-11-01', status: 'active', opening: {} }], documents: [] },
     catalog: [
@@ -82,18 +83,25 @@ function runtime(requestId='request') {
     StockOpnameService: {
       current: () => data,
       reset() {},
-      async read() { return data; },
+      needsRefresh: () => awaitingStock,
+      async read() {
+        if(awaitingStock)await readAfterWrite();
+        awaitingStock=false;
+        return data;
+      },
       async targetCatalog() { return [{key:'m:destination',name:'Susu tujuan',unit:'ML'}]; },
       async write(action, input, request) {
         writes.push({ action, input: copy(input), request });
         await beforeWrite(input);
         if (writeFails) throw Error('Koneksi terputus');
+        awaitingStock=Boolean(readAfterWrite);
       },
       async resetOpening(action, input, request) {
         writes.push({ action: 'opening_' + action, input: copy(input), request });
         const p = data.state.periods[0];
         if (action === 'reset') { p.opening = {}; p.status = 'opening_pending'; delete p.result; }
         else { p.opening = Object.fromEntries(Object.entries(input.counts).map(([key, value]) => [key, Number(value.qty)])); p.status = 'reopened'; }
+        awaitingStock=Boolean(readAfterWrite);
       }
     }
   };
@@ -118,6 +126,7 @@ function runtime(requestId='request') {
     confirm: value => allowConfirm = value,
     dialog: () => lastDialog,
     beforeWrite: callback => beforeWrite = callback,
+    readAfterWrite: callback => readAfterWrite = callback,
     refreshMaster: callback => refreshMaster = callback,
     writeFails: value => writeFails = value,
     input(dataset, value) { handlers.input({ target: { dataset, value, parentElement: { querySelector: () => searchResults }, closest: selector => selector === '.so-receipt-search' ? searchContainer : null } }); },
@@ -1163,6 +1172,34 @@ test('Stock Opname confirms saves for each transaction form', async () => {
   assert.equal(move.toasts.at(-1), 'Move berhasil disimpan.');
 });
 
+test('save confirms before the new stock view arrives and reload can recover a failed read', async () => {
+  const t=runtime();
+  let rejectRead,reads=0;
+  const pending=new Promise((_,reject)=>{rejectRead=reject;});
+  t.readAfterWrite(()=>{reads++;return pending;});
+  await t.ui.open('expense');
+  await t.click('expense-add',{soItemKey:'m:a'});
+  t.input({soKey:'m:a',soProp:'qty'},'2');
+  await t.click('submit');
+  assert.equal(t.dialog().open,false);
+  assert.equal(t.activeForm(),undefined);
+  assert.equal(t.toasts.at(-1),'Pengeluaran berhasil disimpan.');
+  assert.equal(reads,1);
+  assert.match(t.page.innerHTML,/Memuat data stok terbaru/);
+  assert.doesNotMatch(t.page.innerHTML,/so-layout-ledger/);
+  rejectRead(Error('Koneksi terputus'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(t.page.innerHTML,/Perubahan sudah tersimpan.*Tekan Muat Ulang/);
+  assert.doesNotMatch(t.page.innerHTML,/so-layout-ledger/);
+  await t.ui.open('expense');
+  assert.equal(t.activeForm(),undefined);
+  t.readAfterWrite(async()=>{reads++;});
+  await t.click('refresh');
+  assert.equal(reads,2);
+  assert.equal(t.writes.length,1);
+  assert.match(t.page.innerHTML,/so-layout-ledger/);
+});
+
 test('A delayed save keeps progress visible and blocks dismissal and duplicate submits', async () => {
   const t = runtime();
   let release;
@@ -1245,10 +1282,8 @@ test('Barang Masuk refreshes Master Barang only when the server may update price
     assert.equal(t.writes.length, 1, mode);
     const needsRefresh = ['invoice', 'prior invoice', 'edit'].includes(mode);
     assert.equal(refreshes, Number(needsRefresh), mode);
-    if (needsRefresh) {
-      assert.equal(t.dialog().open, true);
-      assert.match(t.dialog().progress.innerHTML, /Transaksi tersimpan.*Memperbarui Master Barang/);
-    }
+    assert.equal(t.dialog().open, false);
+    assert.match(t.toasts.at(-1), /Barang Masuk berhasil/);
     release();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(t.dialog().open, false);

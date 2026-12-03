@@ -9,6 +9,7 @@
  const labels={initial:'Stock Awal',receipt:'Barang Masuk',expense:'Pengeluaran',production:'Produksi WIP',sales:'Sales',close:'Stock Opname',move_in:'Move Masuk',adjustment:'Penyesuaian Move',adjustment_in:'Penyesuaian Move Masuk'};
  const expenseCategories=['Kalibrasi','RnD','QC','Suplies','Move','Waste','Lainnya'];
  const periodStatus={active:'Berjalan',reopened:'Koreksi opname',opening_pending:'Stock Awal perlu diisi ulang',closed:'Menunggu konfirmasi Stock Awal',held:'Ditahan'};
+ const stockRefreshFailed='Perubahan sudah tersimpan. Data stok terbaru gagal dimuat. Tekan Muat Ulang.';
  let form=null,busy=false,notice='',targetRows=[],receiptQuery='',expenseQuery='',viewGeneration=0,activeConfirm=null,historyKind='close',historyLimit=1,selectedMonth=null;
  const page=()=>document.getElementById('page-stock-opname');
  const get=()=>service.current();
@@ -239,6 +240,7 @@
   });
  }
  async function open(kind,existing,replaceForm=false){
+  if(service.needsRefresh())return;
   if(kind==='initial'&&period()&&period().status!=='opening_pending'){notice='Stock Awal pertama sudah diisi. Berikutnya gunakan konfirmasi hasil opname.';render();return;}
   const d=existing?findDocument(existing):null;
   if(existing&&!d)throw Error('Transaksi tidak ditemukan.');
@@ -634,6 +636,16 @@
   if(!d){page().innerHTML='<p class="so-notice">Stock Opname belum siap.</p>';return;}
   if(d.developer){page().innerHTML='<div class="so-head"><h1>Stock Opname</h1></div><section class="so-panel"><h2>Aktivasi divisi</h2><p>Atur akses untuk outlet dan divisi yang sedang dipilih. Transaksi dikerjakan admin divisi.</p><p>Status: '+(d.enabled?'Aktif':'Nonaktif')+'</p>'+button(d.enabled?'Nonaktifkan akses':'Aktifkan akses','configure','',true)+(notice?'<p class="so-notice" role="alert">'+e(notice)+'</p>':'')+'</section>';return;}
   if(!d.state){page().innerHTML='<p class="so-notice">Stock Opname belum tersedia untuk akun/divisi ini.</p>';return;}
+  const context=root.AppAuth?.getContext();
+  const scope=[context?.workspaceName,context?.activeDivisionName].filter(Boolean).join(' · ');
+  const header=`<header class="so-head">
+   <div><h1>Stock Opname</h1>${scope?`<p>${e(scope)}</p>`:''}</div>
+   <div class="so-actions">${button('Muat Ulang','refresh')}</div>
+  </header>`;
+  if(service.needsRefresh()){
+   page().innerHTML=header+`<p class="so-notice" role="status">${e(notice)}${busy?' Memuat data stok terbaru…':''}</p>`;
+   return;
+  }
   if(staleOpeningForm()){form=null;notice='Stock Awal sudah direset. Buka form untuk mengisi ulang.';}
   if(staleCorrectionForm()){form=null;notice='Periode opname sudah berubah. Form koreksi ditutup.';}
   const ps=d.state.periods||[],p=period(),monthIndex=ps.findIndex(x=>x.id===p?.id);
@@ -647,8 +659,6 @@
   else if(p.status==='held')controls=button('Konfirmasi Stock Awal Hasil Koreksi','reactivate','',true);
   else controls=button('Isi Stock Opname','open','data-so-kind="close"',true)+(p.status==='reopened'&&ps.length===1?button('Isi Ulang Stock Awal','reset-opening'):'')+(p.status==='active'&&ps.some(x=>x.status==='closed'&&monthOf(x)<monthOf(p))?button('Buka Opname Terakhir','reopen'):'');
   const monthNav=p?`<div class="so-month-nav">${button('‹','month-prev','aria-label="Bulan sebelumnya" '+(monthIndex<=0?'disabled':''))}<span class="so-month-name">${e(monthLabel(p))}</span>${button('›','month-next','aria-label="Bulan berikutnya" '+(monthIndex>=ps.length-1?'disabled':''))}</div>`:'';
-  const context=root.AppAuth?.getContext();
-  const scope=[context?.workspaceName,context?.activeDivisionName].filter(Boolean).join(' · ');
   const status=p?(p.status==='closed'&&hasNext?'Selesai':periodStatus[p.status]||p.status):'Isi Stock Awal untuk memulai';
   const canTransact=!!p&&['active','reopened'].includes(p.status);
   const transactionActions=canTransact?`<section class="so-panel so-transaction-actions" aria-label="Transaksi stok">
@@ -659,10 +669,7 @@
     ${transactionButton('Sales','sales')}
    </div>
   </section>`:'';
-  page().innerHTML=`<header class="so-head">
-   <div><h1>Stock Opname</h1>${scope?`<p>${e(scope)}</p>`:''}</div>
-   <div class="so-actions">${button('Muat Ulang','refresh')}</div>
-  </header>
+  page().innerHTML=header+`
   <div class="so-dashboard-row">
    <section class="so-overview" aria-label="Periode stok" data-so-period-status="${e(p?.status||'')}">
     <div class="so-period-copy">${p?monthNav:'<span>Periode Stock Opname belum dimulai</span>'}${p?.status==='active'?'':`<strong class="so-period-status">${e(status)}</strong>`}</div>
@@ -781,23 +788,14 @@ ${transactionActions}
   const refreshMaster=k==='receipt'&&receiptMayReprice(input);
   const matches=k==='receipt'?similarReceipts(input,rows,request):[];
   const duplicateWarning=matches.length?'Barang dan jumlah yang sama sudah tercatat pada '+dateLabel(end)+' ('+matches.slice(0,3).map(doc=>documentRef(doc)).join(', ')+(matches.length>3?', dan lainnya':'')+'). Periksa riwayat. Lanjutkan jika ini penerimaan lain.':'';
-  let masterRefreshFailed=false;
   try{
    const confirmed=await confirmStock(
     duplicateWarning||moveSummary||(k==='close'?'Hitung seluruh transaksi periode ini dan selesaikan opname?':k==='initial'?'Konfirmasi Stock Awal pertama?':k==='receipt'?'Simpan barang masuk ini?':'Simpan transaksi ini?'),
     duplicateWarning?'Kemungkinan Barang Masuk ganda':isMove?'Konfirmasi Move':k==='close'?'Selesaikan opname?':k==='initial'?'Konfirmasi Stock Awal?':k==='receipt'?'Simpan Barang Masuk?':'Simpan transaksi?',
     duplicateWarning?'Tetap Simpan':k==='close'?'Selesaikan':k==='receipt'?'Simpan Barang Masuk':'Simpan',
-    async progress=>{
+    async ()=>{
      if(k==='initial'&&p?.status==='opening_pending')await service.resetOpening('confirm',{counts},request);
      else await service.write(isCount?k:'save',input,request);
-     if(refreshMaster&&token===viewGeneration){
-      progress('Transaksi tersimpan. Memperbarui Master Barang…');
-      try{
-       const ctx=root.AppAuth.getContext();
-       await root.MasterDataStore.initialize(root.AppAuth.getClient(),ctx.workspaceId,ctx.activeDivisionId);
-      }
-      catch(_){masterRefreshFailed=true;}
-     }
     });
    if(!confirmed)return;
   }catch(error){
@@ -808,10 +806,17 @@ ${transactionActions}
   if(token!==viewGeneration)return;
   form=null;
   if(isCount)selectedMonth=null;
-  else if(periodForDate(end)&&monthOf(period())!==end.slice(0,7))selectedMonth=end.slice(0,7);
-  let savedMessage=k==='close'?'Stock Opname selesai dan tersimpan.':(isMove?'Move':labels[k])+(input.id?' berhasil diperbarui.':' berhasil disimpan.');
-  if(masterRefreshFailed)savedMessage='Barang Masuk berhasil disimpan, tetapi harga Master Barang belum diperbarui. Muat ulang untuk melihat harga terbaru.';
-  notify(savedMessage);
+  else if(monthOf(period())!==end.slice(0,7)&&(service.needsRefresh()||periodForDate(end)))selectedMonth=end.slice(0,7);
+  notify(k==='close'?'Stock Opname selesai dan tersimpan.':(isMove?'Move':labels[k])+(input.id?' berhasil diperbarui.':' berhasil disimpan.'));
+  if(refreshMaster){
+   render();
+   try{
+    const ctx=root.AppAuth.getContext();
+    await root.MasterDataStore.initialize(root.AppAuth.getClient(),ctx.workspaceId,ctx.activeDivisionId);
+   }catch(_){
+    if(token===viewGeneration)notify('Barang Masuk berhasil disimpan, tetapi harga Master Barang belum diperbarui. Muat ulang untuk melihat harga terbaru.');
+   }
+  }
  }
  function excelContext(kind,start,end,rows,periodId){
   const ctx=root.AppAuth?.getContext();
@@ -913,6 +918,7 @@ ${transactionActions}
    if(name==='review-edit'){await reviewEdit();return;}
    if(name==='master'){root.go(el.dataset.soPage||'master-items');return;}
    if(name==='refresh'){
+    if(service.needsRefresh())render();
     await service.read();
     notice=fillCorrectionCounts()?'Data terbaru dimuat. Kolom kosong diisi dari hasil opname terakhir.':'Data terbaru dimuat.';
     return;
@@ -959,10 +965,18 @@ ${transactionActions}
    historyOnly=false;expensePart='';skipRender=false;invalidKey=error.itemKey;
    if(token===viewGeneration){
     if(error.code==='SO001'&&form?.id)form.editConflict=true;
-    notify(error.message,actionFailureMessage(name,error));
+    if(name==='refresh'&&service.needsRefresh())notify(stockRefreshFailed);
+    else notify(error.message,actionFailureMessage(name,error));
    }
   }
-   finally{if(token===viewGeneration){busy=false;const history=page()?.querySelector('#soHistory');if(historyOnly&&history)history.outerHTML=historyHTML();else if(expensePart)updateExpenseParts(expensePart);else if(!skipRender)render();if(name==='expense-category')page()?.querySelector?.('.so-category-dropdown summary')?.focus();if(name==='unit-option')page()?.querySelectorAll?.('.so-unit-dropdown').forEach(node=>{if(node.dataset.soUnitKey===el.dataset.soKey)node.querySelector('summary')?.focus();});}}
+  finally{
+   if(token===viewGeneration&&name!=='refresh'&&service.needsRefresh()){
+    render();
+    try{await service.read();}
+    catch(_){if(token===viewGeneration)notify(stockRefreshFailed);}
+   }
+   if(token===viewGeneration){busy=false;const history=page()?.querySelector('#soHistory');if(historyOnly&&history)history.outerHTML=historyHTML();else if(expensePart)updateExpenseParts(expensePart);else if(!skipRender)render();if(name==='expense-category')page()?.querySelector?.('.so-category-dropdown summary')?.focus();if(name==='unit-option')page()?.querySelectorAll?.('.so-unit-dropdown').forEach(node=>{if(node.dataset.soUnitKey===el.dataset.soKey)node.querySelector('summary')?.focus();});}
+  }
   if(invalidKey&&token===viewGeneration){
    const field=Array.from(page().querySelectorAll?.('[data-so-prop="qty"]')||[]).find(el=>el.dataset.soKey===invalidKey);
    if(field){field.setAttribute('aria-invalid','true');const message=document.createElement('small');message.id='soFieldError';message.textContent=notice;field.after(message);field.setAttribute('aria-describedby',message.id);field.focus();}
