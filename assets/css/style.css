@@ -13057,6 +13057,64 @@ html {
 #page-stock-opname .so-receipt-reference-form .flt:is(
   :focus-within, .flt--static, :has(> input:not(:placeholder-shown))
 ) > .flt-label { font-size: 9px; }
+
+/* Keep the expense form on one spacing scale on narrow screens. */
+@media (max-width: 899px) {
+  .so-form:has(> [data-so-expense-toolbar]) { --so-expense-gap: 10px; }
+  .so-form:has(> [data-so-expense-toolbar]) > .so-form-head { padding-bottom: 4px; }
+  [data-so-expense-toolbar] > .so-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--so-expense-gap);
+    max-width: none;
+    margin: 0;
+    padding: var(--so-expense-gap) 0 0;
+  }
+  [data-so-expense-toolbar] .so-toolbar > :is(.flt, .so-category-field) {
+    grid-template-rows: auto 1fr;
+    gap: 4px;
+    line-height: 1.4;
+  }
+  [data-so-expense-toolbar] .so-toolbar > .flt > .flt-label {
+    position: static;
+    transform: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+  }
+  [data-so-expense-toolbar] .so-toolbar > label:has(> [data-so-field="target"]) { grid-column: 1 / -1; }
+  #page-stock-opname [data-so-expense-toolbar] .so-picker-trigger,
+  [data-so-expense-toolbar] .so-category-dropdown > summary {
+    min-height: 48px;
+    padding-inline: 10px;
+  }
+  [data-so-expense-toolbar] .so-category-dropdown > summary { height: 100%; }
+  #page-stock-opname [data-so-expense-toolbar] + .so-receipt-search,
+  [data-so-expense-rows]:not(:empty) { margin-top: var(--so-expense-gap); }
+  .so-form:has(> [data-so-expense-toolbar]) > .so-form-footer {
+    margin-top: var(--so-expense-gap);
+    padding-top: var(--so-expense-gap);
+  }
+  .so-form:has(> [data-so-expense-toolbar]) .so-status { margin-bottom: 0; }
+  .so-form:has(> [data-so-expense-toolbar]) .so-form-footer .so-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--so-expense-gap);
+    margin-top: var(--so-expense-gap);
+  }
+  .so-form:has(> [data-so-expense-toolbar]) .so-form-footer .so-primary { margin-left: 0; }
+  .so-form:has(> [data-so-expense-toolbar]) > .so-history-panel {
+    margin-top: var(--so-expense-gap);
+    padding-top: var(--so-expense-gap);
+  }
+  .so-form:has(> [data-so-expense-toolbar]) .so-history-head { margin-bottom: var(--so-expense-gap); }
+  .so-form:has(> [data-so-expense-toolbar]) .so-item-history .so-history-date:first-child { margin-top: 0; }
+}
+@media (max-width: 600px) {
+  .so-form:has(> [data-so-expense-toolbar]) .so-form-footer .so-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Animate only the cards present when the Guest dashboard is first revealed. */
 @keyframes dashboard-card-entrance {
   from { opacity: 0; transform: scale(.88); }
