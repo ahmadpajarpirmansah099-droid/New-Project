@@ -21,17 +21,17 @@ Stok sistem = Stock Awal periode + Barang Masuk + Move Masuk + Hasil WIP − Pen
 
 Selisih unit = fisik − sistem. Selisih rupiah = selisih unit × harga satuan dasar. Harga default Master Barang/HPP WIP, diperbarui dengan invoice terbaru. Harga dan resep transaksi historis disimpan sebagai snapshot. Hasil opname yang sudah ditutup tetap; bila opname terakhir dibuka kembali, harga bahan mengikuti Master terbaru saat ditutup ulang, sementara struktur katalog dan snapshot resep tetap.
 
-Satuan dipilih dari Master Barang dan dikonversi otomatis; WIP mengikuti satuan resep. Stok minus boleh disimpan dengan peringatan. Simpan identitas lingkup/admin, tanggal, periode, dokumen, jumlah, konversi, harga invoice, snapshot resep/harga, transfer terkait, hasil opname, status draft/selesai/konfirmasi.
+Satuan dipilih dari Master Barang dan dikonversi otomatis; WIP mengikuti satuan resep. Stok minus boleh disimpan dengan peringatan. Simpan identitas lingkup/admin, tanggal, periode, dokumen, jumlah, konversi, harga invoice, snapshot resep/harga, transfer terkait, hasil opname, dan status periode.
 
 ## UX
 
 1. Isi dan konfirmasi Stock Awal.
 2. Catat transaksi harian serta Sales rentang tanggal.
 3. Opname kapan saja: sistem terlihat sejak pengisian. Semua fisik wajib terisi termasuk 0.
-4. Boleh simpan draft; draft perangkat pulih setelah halaman ditutup. Gagal simpan harus jelas dan retry tidak membuat duplikat.
+4. Isian belum disimpan hanya ada di form yang terbuka. Gagal simpan harus jelas dan staf bisa mencoba lagi dari form yang sama.
 5. Konfirmasi opname menghitung transaksi periode dan menghasilkan selisih lengkap. Rentang Sales melintasi batas opname menghalangi penyelesaian.
 6. Konfirmasi terpisah mengaktifkan fisik sebagai Stock Awal berikutnya; periode lama tidak dihitung lagi.
-7. Transaksi setelah opname masuk periode berikutnya, termasuk hari yang sama. Jika Stock Awal belum dikonfirmasi, boleh draft dan baru diproses setelah konfirmasi.
+7. Transaksi setelah opname masuk periode berikutnya, termasuk hari yang sama. Konfirmasi Stock Awal sebelum menyimpan transaksi periode tersebut.
 8. Hanya opname terakhir boleh dibuka kembali untuk koreksi dan diselesaikan ulang.
 9. Master/resep belum tersedia: input terkait nonaktif dengan alasan dan arahan melengkapi master.
 
@@ -52,11 +52,11 @@ Desktop: tabel input langsung dengan kolom Barang, Stok sistem, Fisik, Satuan, d
 
 Admin divisi hanya mengelola lingkup yang ditugaskan dan diaktifkan. Developer mengaktifkan outlet/divisi tambahan. Fitur lama tetap kecuali perubahan yang dibutuhkan Stock Opname (termasuk harga invoice Master Barang).
 
-Tahap 1: semua alur stok/opname, form Sales massal, Move, harga invoice, draft, akses, koreksi dan UI responsif. Tahap 2: template Excel Sales sederhana, impor Sales dan ekspor lengkap transaksi/hasil opname. Tidak ada tenggat khusus yang ditentukan.
+Tahap 1: semua alur stok/opname, form Sales massal, Move, harga invoice, akses, koreksi dan UI responsif. Tahap 2: template Excel Sales sederhana, impor Sales dan ekspor lengkap transaksi/hasil opname. Tidak ada tenggat khusus yang ditentukan.
 
 ## Ukuran keberhasilan
 
-Hitungan manual cocok; WIP tidak dipotong ganda; siklus periode tidak mengulang transaksi; input HP tanpa scroll horizontal; desktop nyaman; draft pulih; akses lingkup tepat; Move seimbang di kedua sisi.
+Hitungan manual cocok, WIP tidak dipotong ganda, dan siklus periode tidak mengulang transaksi. Form bisa dipakai di HP dan desktop. Akses sesuai lingkup dan Move seimbang di kedua sisi.
 
 ## Pertanyaan terbuka
 

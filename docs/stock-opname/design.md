@@ -8,6 +8,6 @@ Tokens: inherit application font; navy #172b42, muted #586575, lime #d4ed92, whi
 
 Counting forms show separate system-stock and converted-physical columns from 900px. Below that breakpoint these read-only columns are hidden, and system stock remains beneath the material name. Blank quantities show a dash in the conversion column, not an assumed zero. Missing recipes retain their explanation and offer navigation to the existing master pages. This extends the existing dense operational table; it introduces no new palette, icon library, or motion.
 
-States: loading, denied, empty catalog with Master Data link, local draft versus confirmed persistence, validation error, negative stock warning, closed pending opening confirmation. Keep input visible on failures. Scope drafts to account/workspace/division and operation.
+States include loading, denied, empty catalog with a Master Data link, validation error, negative stock warning, and a period awaiting opening confirmation. Keep input visible in the open form on save failure. Ask before discarding edited values when closing the form, changing form, or navigating to another month.
 
-Quality gates: 320px and desktop layouts, keyboard labels/focus, reduced motion, no raw HTML from item names, no cross-account draft reuse. Existing guest operations must remain unchanged.
+Quality gates: 320px and desktop layouts, keyboard labels/focus, reduced motion, escaped item names, and form reset on session or division changes.

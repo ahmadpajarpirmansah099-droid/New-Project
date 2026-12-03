@@ -226,3 +226,10 @@ Memilih/menghapus barang, memilih kategori, dan memilih satuan pada Pengeluaran 
 - Tombol Hapus memakai gaya teks merah dari Barang Masuk dan berada di atas Satuan pada setiap baris. Input Jumlah sejajar dengan dropdown. Tombol menghapus item dari isian transaksi saat ini.
 - `assets/js/stock-opname-ui.js` mengatur posisi tombol dan `assets/css/style.css` memakai gaya bersama. `index.html` memperbarui versi kedua aset. Penyimpanan, database, dan akses mengikuti alur yang berlaku.
 - Semua 218 tes Node lulus. Chromium memeriksa lebar 320 hingga 1280 piksel, pilihan satuan, hapus satu item, dan pembersihan padanan barang pada draft Move.
+
+## Form Stock Opname tanpa draft — 3 Desember 2026
+
+- Stock Awal, Barang Masuk, Pengeluaran termasuk Move, Produksi WIP, Sales, dan hitung opname memakai satu form aktif. Tombol simpan dan pulihkan draft beserta penyimpanan otomatis di perangkat telah dihapus. Versi ini mengabaikan draft lama yang tersisa di perangkat.
+- Menutup form, mengganti form, atau memilih bulan lain meminta konfirmasi jika ada isian yang belum disimpan. Muat Ulang di dalam aplikasi dan kegagalan simpan mempertahankan isian selama form masih terbuka. Reload browser dan pergantian sesi mengosongkan form. Impor Excel mengisi form aktif.
+- `assets/js/stock-opname-ui.js` mengelola isian aktif dan `assets/js/stock-opname-service.js` menjalankan panggilan database. CSS dan versi aset diperbarui. Versi transaksi untuk edit dan ID permintaan untuk percobaan ulang tetap digunakan. Hak akses dan skema database mengikuti implementasi sebelumnya.
+- Semua 219 tes Node lulus. Chromium lokal pada lebar 343 dan 1280 piksel memeriksa keenam form, draft lama yang diabaikan, pembuangan isian, reload, percobaan simpan ulang, dan hasil impor pada form. Status PR dan deploy dicatat di GitHub.
