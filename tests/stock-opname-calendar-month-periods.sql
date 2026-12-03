@@ -113,6 +113,9 @@ end $$;
 select private.so_mutate('33333333-3333-3333-3333-333333333333',3,
  'aaaaaaa1-0000-0000-0000-000000000007','save',
  jsonb_build_object('id','aaaaaaa1-0000-0000-0000-000000000002','type','receipt','start','2026-11-02','end','2026-11-02',
+  'edit_version',coalesce((select value->>'edit_version' from public.stock_opname_state s
+   cross join lateral jsonb_array_elements(s.payload->'documents')
+   where s.division_id='33333333-3333-3333-3333-333333333333' and value->>'id'='aaaaaaa1-0000-0000-0000-000000000002'),'0'),
   'lines',jsonb_build_array(jsonb_build_object('key','m:a','qty','8','unit','GR'))));
 
 do $$ declare s jsonb; nov jsonb;

@@ -25,7 +25,7 @@ function contentsOfStockOpnameStyles() {
   return fs.readFileSync('assets/css/style.css', 'utf8');
 }
 
-function runtime() {
+function runtime(requestId='request') {
   const handlers = {}, writes = [], confirmations = [];
   const toasts = [];
   let pageHtml = '', pageRenders = 0;
@@ -51,7 +51,7 @@ function runtime() {
   };
   const copy = value => JSON.parse(JSON.stringify(value));
   const w = {
-    Intl, Date: FixedDate, Number, crypto: { randomUUID: () => 'request' },
+    Intl, Date: FixedDate, Number, crypto: { randomUUID: () => requestId },
     toast: message => toasts.push(message),
     confirm: () => { throw Error('Stock Opname must not use a browser confirmation'); },
     addEventListener() {},
@@ -226,7 +226,8 @@ test('Barang Masuk cleans restored date values and defaults the received date to
 
 test('resuming a Barang Masuk edit draft keeps the original receipt date', async () => {
   const t = runtime();
-  t.seedDraft({ id: 'receipt-old', kind: 'receipt', basePeriod: 'period', request: 'req', start: '2026-11-22', end: '2026-11-22', counts: { 'm:a': { qty: '2', unit: 'ML' } }, receiptItems: ['m:a'], mapping: {}, note: '', touched: true });
+  t.data.state.documents.push({id:'receipt-old',type:'receipt',edit_version:'v1'});
+  t.seedDraft({ id: 'receipt-old', editVersion:'v1', kind: 'receipt', basePeriod: 'period', request: 'req', start: '2026-11-22', end: '2026-11-22', counts: { 'm:a': { qty: '2', unit: 'ML' } }, receiptItems: ['m:a'], mapping: {}, note: '', touched: true });
   await t.ui.open('receipt');
   assert.equal(t.draft('receipt').end, '2026-11-22');
   assert.equal(t.draft('receipt').start, '2026-11-22');
@@ -234,8 +235,104 @@ test('resuming a Barang Masuk edit draft keeps the original receipt date', async
   await t.click('submit');
   assert.equal(t.writes.length, 1);
   assert.equal(t.writes[0].input.id, 'receipt-old');
+  assert.equal(t.writes[0].input.edit_version, 'v1');
   assert.equal(t.writes[0].input.end, '2026-11-22');
   assert.equal(t.writes[0].input.start, '2026-11-22');
+});
+
+test('Stock Opname restores the laptop draft version after a phone saves, then allows a fresh edit after review', async () => {
+  const phone=runtime('phone-save'), laptop=runtime('laptop-draft');
+  const receipt={id:'receipt-original',type:'receipt',period_id:'period',edit_version:'v1',start:TEST_TODAY,end:TEST_TODAY,
+    lines:[{key:'m:a',qty:'2',unit:'ML'}],postings:[{key:'m:a',name:'Susu',qty:2,unit:'ML'}]};
+  phone.data.state.documents=[structuredClone(receipt)];
+  laptop.data.state.documents=[structuredClone(receipt)];
+  await phone.click('edit',{soId:receipt.id});
+  await laptop.click('edit',{soId:receipt.id});
+  laptop.input({soKey:'m:a',soProp:'qty'},'8');
+  phone.input({soKey:'m:a',soProp:'qty'},'3');
+  phone.beforeWrite(input=>{
+    receipt.edit_version='phone-save';
+    receipt.lines=input.lines;
+    receipt.postings[0].qty=Number(input.lines[0].qty);
+  });
+  await phone.click('submit');
+  assert.equal(phone.writes[0].input.edit_version,'v1');
+
+  const reloadedLaptop=runtime('laptop-new-edit');
+  reloadedLaptop.data.state.documents=[receipt];
+  reloadedLaptop.seedDraft(laptop.draft('receipt'));
+  await reloadedLaptop.click('restore');
+  await reloadedLaptop.click('submit');
+  assert.equal(reloadedLaptop.writes.length,0);
+  assert.equal(reloadedLaptop.draft('receipt').editVersion,'v1');
+  assert.equal(reloadedLaptop.draft('receipt').counts['m:a'].qty,'8');
+  assert.match(reloadedLaptop.page.innerHTML,/Tinjau Transaksi Terbaru/);
+  reloadedLaptop.confirm(false);
+  await reloadedLaptop.click('review-edit');
+  assert.match(reloadedLaptop.confirmations.at(-1),/Susu: 3 ML/);
+  assert.equal(reloadedLaptop.draft('receipt').counts['m:a'].qty,'8');
+  reloadedLaptop.confirm(true);
+  await reloadedLaptop.click('review-edit');
+  assert.equal(reloadedLaptop.draft('receipt').editVersion,'phone-save');
+  assert.equal(reloadedLaptop.draft('receipt').counts['m:a'].qty,'3');
+  assert.equal(reloadedLaptop.draft('receipt').request,'laptop-new-edit');
+});
+
+test('Legacy edit draft keeps its content and cannot save even when the transaction itself has no version yet', async () => {
+  const t=runtime();
+  t.data.state.documents=[{id:'wip',type:'production',start:TEST_TODAY,end:TEST_TODAY,lines:[{key:'w:a',qty:'2',unit:'ML'}]}];
+  t.seedDraft({id:'wip',kind:'production',start:TEST_TODAY,end:TEST_TODAY,counts:{'w:a':{qty:'9'}},request:'legacy'});
+  await t.click('restore');
+  await t.click('submit');
+  assert.equal(t.writes.length,0);
+  assert.equal(t.draft().counts['w:a'].qty,'9');
+  assert.equal(t.draft().editVersion,undefined);
+  assert.match(t.page.innerHTML,/Versi awal draft ini tidak tersedia/);
+  await t.click('review-edit');
+  assert.equal(t.draft().editVersion,'0');
+  assert.equal(t.draft().counts['w:a'].qty,'2');
+});
+
+test('Stock Opname accepts an unchanged document after another transaction changes and keeps the draft on server conflict', async () => {
+  const t=runtime();
+  t.data.state.documents=[{id:'tx1',type:'expense',edit_version:'v1',start:TEST_TODAY,end:TEST_TODAY,lines:[{key:'m:a',qty:'2',unit:'ML'}]}];
+  await t.click('edit',{soId:'tx1'});
+  t.data.state.documents.push({id:'tx2',type:'expense',edit_version:'v2',start:TEST_TODAY,end:TEST_TODAY});
+  await t.click('refresh');
+  t.input({soKey:'m:a',soProp:'qty'},'7');
+  t.beforeWrite(()=>{throw Object.assign(Error('Tinjau transaksi terbaru sebelum melanjutkan edit.'),{code:'SO001'});});
+  await t.click('submit');
+  assert.equal(t.writes[0].input.edit_version,'v1');
+  assert.equal(t.draft().counts['m:a'].qty,'7');
+  assert.equal(t.draft().editVersion,'v1');
+  assert.match(t.page.innerHTML,/Tinjau Transaksi Terbaru/);
+});
+
+test('Barang Masuk warns about identical normalized receipts but accepts distinct or confirmed physical deliveries', async () => {
+  const t=runtime();
+  t.data.catalog[0].units.push({unit:'L',factor:1000});
+  t.data.state.documents=[
+    {id:'receipt-12345678',type:'receipt',start:TEST_TODAY,end:TEST_TODAY,postings:[{key:'m:a',qty:1000,unit:'ML'}]},
+    {id:'receipt-void',type:'receipt',start:TEST_TODAY,end:TEST_TODAY,void:true,postings:[{key:'m:a',qty:2000,unit:'ML'}]}
+  ];
+  await t.ui.open('receipt');
+  await t.click('receipt-add',{soItemKey:'m:a'});
+  await t.click('unit-option',{soKey:'m:a',soValue:'L'});
+  t.input({soKey:'m:a',soProp:'qty'},'1');
+  t.confirm(false);
+  await t.click('submit');
+  assert.match(t.confirmations.at(-1),/sudah tercatat.*#12345678/);
+  assert.equal(t.writes.length,0);
+  assert.equal(t.draft().counts['m:a'].qty,'1');
+  t.confirm(true);
+  await t.click('submit');
+  assert.equal(t.writes.length,1);
+  await t.ui.open('receipt');
+  await t.click('receipt-add',{soItemKey:'m:a'});
+  t.input({soKey:'m:a',soProp:'qty'},'2000');
+  await t.click('submit');
+  assert.doesNotMatch(t.confirmations.at(-1),/sudah tercatat/);
+  assert.equal(t.writes.length,2);
 });
 
 test('receipt, expense, production, and sales forms render with visible in-app date controls', async () => {
@@ -682,7 +779,8 @@ test('restored WIP draft defaults to today, retains quantities, and still blocks
 
 test('editing an existing WIP production retains its recorded date', async () => {
   const t=runtime();
-  t.seedDraft({id:'production-old',kind:'production',start:'2026-11-22',end:'2026-11-22',counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
+  t.data.state.documents.push({id:'production-old',type:'production',edit_version:'v1'});
+  t.seedDraft({id:'production-old',editVersion:'v1',kind:'production',start:'2026-11-22',end:'2026-11-22',counts:{'w:a':{qty:'1'}},basePeriod:'period',touched:true});
   await t.ui.open('production');
   assert.equal(t.draft('production').end,'2026-11-22');
   await t.click('submit');

@@ -93,7 +93,7 @@ BEGIN
  WHERE m.division_id = division;
  EXECUTE 'SET LOCAL ROLE authenticated';
  response := public.stock_opname_write(division,3,gen_random_uuid(),'save',
-  payload || jsonb_build_object('id',sale->>'id'));
+  payload || jsonb_build_object('id',sale->>'id','edit_version',coalesce(sale->>'edit_version','0')));
  IF response->'state'->'documents'->1->'postings' IS DISTINCT FROM sale->'postings' THEN
   RAISE EXCEPTION 'Edit stopped using the full historical catalog';
  END IF;

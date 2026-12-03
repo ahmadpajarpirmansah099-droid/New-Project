@@ -19,7 +19,7 @@
     if(token!==generation||auth.error||auth.data?.user?.id!==ctx.userId)throw Error('Sesi berubah. Masuk kembali.');
     const res=await c.rpc(name,args);
     if(token!==generation)throw Error('Workspace berubah. Operasi dibatalkan.');
-    if(res.error)throw Error(res.error.message);
+    if(res.error)throw Object.assign(Error(res.error.message),{code:res.error.code});
     return res.data;
   }
   async function read(){const result=await rpc('stock_opname_read',{division:context.activeDivisionId});data={...data,...result};return data;}

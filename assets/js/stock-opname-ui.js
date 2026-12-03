@@ -12,6 +12,8 @@
  let form=null,busy=false,notice='',targetRows=[],receiptQuery='',expenseQuery='',viewGeneration=0,draftSaved=false,activeConfirm=null,historyKind='close',historyLimit=1,selectedMonth=null;
  const page=()=>document.getElementById('page-stock-opname');
  const get=()=>service.current();
+ const findDocument=id=>get()?.state?.documents?.find(doc=>doc.id===id);
+ const editVersion=doc=>doc.edit_version||'0';
  const periods=()=>get()?.state?.periods||[];
  const monthOf=p=>String(p?.start||'').slice(0,7);
  const monthStart=p=>p?monthOf(p)+'-01':undefined;
@@ -82,6 +84,18 @@
  }
  function draftStatus(){return draftSaved?'Draft lokal tersimpan di perangkat ini; belum masuk database.':'Draft lokal belum tersimpan. Jangan tutup halaman sebelum berhasil menyimpan.';}
  function draftIndicator(){return '<p id="soDraftStatus" class="so-status" role="status">'+e(draftStatus())+'</p>';}
+ function editConflict(){
+  if(!form?.id)return '';
+  if(!form.editVersion)return 'Versi awal draft ini tidak tersedia. Tinjau transaksi terbaru sebelum melanjutkan edit.';
+  const doc=findDocument(form.id);
+  if(form.editConflict||!doc||doc.void||editVersion(doc)!==form.editVersion&&editVersion(doc)!==form.request)
+   return 'Transaksi berubah sejak form dibuka. Tinjau transaksi terbaru sebelum melanjutkan edit.';
+  return '';
+ }
+ function editConflictHTML(){
+  const message=editConflict();
+  return message?'<p class="so-notice so-warning" role="alert">'+e(message)+'</p>'+button('Tinjau Transaksi Terbaru','review-edit'):'';
+ }
  function notify(message, toastMessage=message){
   notice=message;
   root.toast?.(toastMessage);
@@ -234,7 +248,7 @@
    form.touched=true;snapshot();d.close();let failed=false;if(field==='target')try{targetRows=value?await service.targetCatalog(value):[];}catch(error){notify(error.message,'Gagal memuat tujuan Move. '+error.message);failed=true;}if(form?.kind==='expense'&&!failed)updateExpenseParts(field==='target'?'expense-category':'unit-option');else render();
   });
  }
- async function open(kind,existing){
+ async function open(kind,existing,replaceDraft=false){
   receiptQuery='';expenseQuery='';
   if(kind==='initial'&&period()&&period().status!=='opening_pending'){notice='Stock Awal pertama sudah diisi. Berikutnya gunakan konfirmasi hasil opname.';render();return;}
   if(staleOpeningDraft(form)){service.clearDraft('initial');form=null;}
@@ -247,9 +261,8 @@
    if(hasDraftContent(saved)&&!await confirmStock('Sudah ada draft Stock Opname untuk bulan lain di perangkat ini. Melanjutkan akan mengganti draft tersebut.','Ganti draft opname?','Ganti draft'))return false;
    saved=null;
   }
-  if(existing&&hasDraftContent(saved)&&saved.id!==existing&&!await confirmStock('Draft '+labels[kind]+' yang tersimpan akan diganti.','Ganti draft tersimpan?','Ganti draft'))return false;
-  if(existing&&saved?.id!==existing)service.clearDraft(kind);
-  if(saved&&(!existing||saved.id===existing)){
+  if(existing&&!replaceDraft&&hasDraftContent(saved)&&saved.id!==existing&&!await confirmStock('Draft '+labels[kind]+' yang tersimpan akan diganti.','Ganti draft tersimpan?','Ganti draft'))return false;
+  if(!replaceDraft&&saved&&(!existing||saved.id===existing)){
    form=saved;draftSaved=true;const recovered=restoreCorrectionCounts(form);
    notice='';
    if(kind==='initial'&&period()?.status==='opening_pending')form.start=form.end=period().start;
@@ -264,8 +277,9 @@
    if(kind==='close')selectedMonth=monthOf(period());
    historyKind=kind;historyLimit=1;render();return true;
   }
-  const d=existing?(get().state.documents||[]).find(x=>x.id===existing):null;
-  form={kind,request:crypto.randomUUID(),id:d?.id||null,start:d?.start||today(),end:d?.end||today(),counts:{},category:d?.category||'Waste',target:d?.target||'',mapping:{},note:d?.lines?.find(line=>line.note)?.note||'',basePeriod:period()?.id||null,touched:false};
+  const d=existing?findDocument(existing):null;
+  if(existing&&!d)throw Error('Transaksi tidak ditemukan. Draft tetap tersedia.');
+  form={kind,request:crypto.randomUUID(),id:d?.id||null,...(d?{editVersion:editVersion(d)}:{}),start:d?.start||today(),end:d?.end||today(),counts:{},category:d?.category||'Waste',target:d?.target||'',mapping:{},note:d?.lines?.find(line=>line.note)?.note||'',basePeriod:period()?.id||null,touched:false};
   if(kind==='initial'&&period()?.status==='opening_pending'){form.start=form.end=period().start;form.resetMarker=period().opening_reset_at;}
   if(d)for(const l of d.lines||[])form.counts[l.key]={qty:String(l.qty),unit:l.unit||'',invoice_total:l.invoice_total??''};
   if(kind==='close'&&period()?.status==='reopened'){
@@ -282,6 +296,28 @@
   if(!snapshot()){notify('Draft yang sedang terbuka gagal disimpan. Draft lain tidak dipulihkan.');render();return;}
   if(draft.kind==='close'&&draft.basePeriod)selectedMonth=monthOf(periods().find(p=>p.id===draft.basePeriod));
   form=draft;draftSaved=true;const recovered=restoreCorrectionCounts(form);const message=recovered?'Draft Stock Opname dipulihkan; kolom yang kosong diisi dari stok fisik opname tersimpan. Periksa sebelum menyelesaikan.':'Draft perangkat '+labels[form.kind]+' dipulihkan. Periksa tanggal dan jumlah sebelum menyimpan.';if(recovered)snapshot();if(form.target)targetRows=await service.targetCatalog(form.target);historyKind=form.kind;historyLimit=1;notify(message);render();
+ }
+ async function reviewEdit(){
+  const id=form?.id;
+  if(!id||!snapshot())return;
+  const token=viewGeneration;
+  await service.read();
+  if(token!==viewGeneration)return;
+  const doc=findDocument(id);
+  if(!doc||doc.void){notify(doc?'Transaksi sudah dibatalkan. Draft tetap tersedia.':'Transaksi tidak ditemukan. Draft tetap tersedia.');return;}
+  const names=new Map(catalog().map(row=>[row.key,row.name]));
+  const lines=(doc.lines||[]).map(row=>(names.get(row.key)||row.key)+': '+number(row.qty)+' '+(row.unit||'')+
+   (String(row.invoice_total??'').trim()?' · Total invoice '+money(row.invoice_total):''));
+  const dates=doc.start!==doc.end?dateLabel(doc.start)+' – '+dateLabel(doc.end):dateLabel(doc.end);
+  const summary=[labels[doc.type],documentRef(doc),doc.category,dates,...lines].filter(Boolean).join('\n');
+  const docPeriod=periodForDate(doc.end);
+  const editable=['active','reopened'].includes(docPeriod?.status)&&!get().state.documents.some(entry=>entry.adjusts===id);
+  if(!await confirmStock(summary+'\n\n'+(editable
+   ?'Untuk mengedit lagi, mulai dari transaksi ini dan masukkan ulang perubahan yang masih diperlukan. Draft lama akan diganti.'
+   :'Transaksi ini sedang tidak bisa diedit. Draft tetap tersedia.'),
+   'Transaksi Terbaru',editable?'Mulai Edit Baru':'Tutup')||!editable||token!==viewGeneration)return;
+  selectedMonth=monthOf(docPeriod);
+  if(await open(doc.type,id,true)&&doc.target)targetRows=await service.targetCatalog(doc.target);
  }
  function receiptItems(){
   if(form?.kind!=='receipt')return [];
@@ -373,7 +409,7 @@
   const receiptLedger=rows.length?'<div class="so-receipt-items-grid" aria-label="Daftar barang masuk">'+receiptCardsHTML+'</div>':'<p class="so-notice">Belum ada barang dipilih. Cari dan pilih barang di atas.</p>';
   const ledger=k==='close'?'<p class="so-notice">Isi jumlah fisik pada kolom STOK FISIK di tabel bawah. Jika stoknya habis, isi <strong>0</strong>. <a class="so-count-link" href="#soCountTable">Ke tabel hitung fisik</a></p>':(rows.some(r=>r.error)?masterLinks():'')+(receipt?receiptLedger:(rows.length?'<table class="so-ledger'+(isCount?' so-count-ledger':'')+'" aria-label="'+e(labels[k])+'"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>':(expense?'':'<p class="so-notice">Data belum tersedia.</p>')))+(!rows.length&&(!(receipt||expense)||!catalog().some(r=>receipt?r.key.startsWith('m:'):/^[mw]:/.test(r.key)))?masterLinks():'');
   const menuSearch=k==='sales'&&rows.length?'<label>Cari menu<input type="search" data-so-sales-search placeholder="Ketik nama menu"></label><p data-so-sales-empty hidden>Tidak ada menu yang cocok.</p>':'';
-  return '<section class="so-panel so-form"><header class="so-form-head"><h2>'+e(labels[k])+'</h2></header>'+(expense?'<div data-so-expense-toolbar>'+toolbar+'</div>':toolbar)+(expense?expenseSearch:'')+excelActions+menuSearch+(expense?'<div data-so-expense-rows>'+ledger+'</div>':ledger)+(isCount?'':transactionDateNotice(form.end))+'<footer class="so-form-footer">'+draftIndicator()+'<div class="so-actions">'+button('Simpan Draft','draft')+button('Tutup Form','cancel')+button(isCount?'Konfirmasi':'Simpan Transaksi','submit',k==='close'?'id="soCountConfirm"':'',true)+'</div></footer>'+historyHTML()+'</section>';
+  return '<section class="so-panel so-form"><header class="so-form-head"><h2>'+e(labels[k])+'</h2></header>'+(expense?'<div data-so-expense-toolbar>'+toolbar+'</div>':toolbar)+(expense?expenseSearch:'')+excelActions+menuSearch+(expense?'<div data-so-expense-rows>'+ledger+'</div>':ledger)+(isCount?'':transactionDateNotice(form.end))+'<footer class="so-form-footer">'+draftIndicator()+editConflictHTML()+'<div class="so-actions">'+button('Simpan Draft','draft')+button('Tutup Form','cancel')+button(isCount?'Konfirmasi':'Simpan Transaksi','submit',k==='close'?'id="soCountConfirm"':'',true)+'</div></footer>'+historyHTML()+'</section>';
  }
  function receiptItemHTML(selected){
   const v=form.counts[selected.key]||{},units=selected.units||[];
@@ -389,7 +425,7 @@
   const receiptSearch='<div class="so-receipt-reference-field so-receipt-search'+(receiptQuery.trim()?' has-results':'')+'"><div class="so-receipt-search-input-wrap flt"><label class="flt-label" for="soReceiptSearch">Cari nama barang...</label><input id="soReceiptSearch" type="search" data-so-receipt-search placeholder=" " aria-label="Cari nama barang" autocomplete="off" aria-controls="soReceiptResults" value="'+e(receiptQuery)+'"></div><div class="so-receipt-search-results" id="soReceiptResults" data-so-receipt-results role="group" aria-label="Hasil pencarian barang">'+receiptSuggestions(receiptQuery)+'</div></div>';
   const date='<label class="so-receipt-reference-field flt flt--static"><span class="flt-label">Tanggal diterima</span>'+dateButton('end','Pilih tanggal diterima')+'</label>';
   const icon='<span class="so-receipt-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.3 7.6 7.7 4.3 7.7-4.3M12 12v9"/><path d="M8.5 5 16 9.2v5.3"/></svg></span>';
-  return '<section class="so-panel so-form so-receipt-reference-form" data-so-receipt-form="true"><header class="so-form-head so-receipt-reference-head">'+icon+'<h2>Catat Barang Masuk</h2></header><div class="so-receipt-reference-fields"><div class="so-receipt-meta">'+date+receiptSearch+'</div>'+rows.map(receiptItemHTML).join('')+'</div>'+transactionDateNotice(form.end)+'<footer class="so-form-footer so-receipt-reference-footer">'+draftIndicator()+'<div class="so-actions"><button type="button" data-so-action="cancel" class="so-receipt-cancel">Tutup Form</button>'+button('Simpan Barang Masuk','submit','',true)+'</div></footer>'+historyHTML()+'</section>';
+  return '<section class="so-panel so-form so-receipt-reference-form" data-so-receipt-form="true"><header class="so-form-head so-receipt-reference-head">'+icon+'<h2>Catat Barang Masuk</h2></header><div class="so-receipt-reference-fields"><div class="so-receipt-meta">'+date+receiptSearch+'</div>'+rows.map(receiptItemHTML).join('')+'</div>'+transactionDateNotice(form.end)+'<footer class="so-form-footer so-receipt-reference-footer">'+draftIndicator()+editConflictHTML()+'<div class="so-actions"><button type="button" data-so-action="cancel" class="so-receipt-cancel">Tutup Form</button>'+button('Simpan Barang Masuk','submit','',true)+'</div></footer>'+historyHTML()+'</section>';
  }
  function updateExpenseParts(part){
   const current=page()?.querySelector?.('.so-form');
@@ -734,8 +770,23 @@ ${transactionActions}
   return (get()?.state?.documents||[]).some(doc=>doc.type==='receipt'&&String(doc.void)!=='true'&&
    (doc.lines||[]).some(line=>keys.has(line.key)&&hasInvoice(line)));
  }
+ function similarReceipts(input,rows,request){
+  const quantities=new Map(input.lines.map(line=>{
+   const row=rows.find(item=>item.key===line.key);
+   const factor=row.units?.find(unit=>unit.unit===line.unit)?.factor;
+   return [line.key,{qty:Number(line.qty)*Number(factor),unit:row.unit}];
+  }));
+  return (get()?.state?.documents||[]).filter(doc=>
+   doc.type==='receipt'&&doc.id!==(input.id||request)&&String(doc.void)!=='true'&&doc.end===input.end&&
+   doc.postings?.length===quantities.size&&doc.postings.every(posting=>{
+    const line=quantities.get(posting.key),qty=Number(posting.qty);
+    return line&&line.unit===posting.unit&&Math.abs(line.qty-qty)<=2*Number.EPSILON*Math.abs(qty);
+   }));
+ }
  async function submit(){
   if(!form)return;const k=form.kind,counts={},lines=[];
+  const conflict=editConflict();
+  if(conflict){snapshot();notify(conflict);return;}
   const p=period(),isCount=['initial','close'].includes(k);
   const end=cleanDateValue(form.end),start=k==='sales'?cleanDateValue(form.start):end;
   if(k==='close'){
@@ -766,17 +817,19 @@ ${transactionActions}
   }
   const isMove=k==='expense'&&form.category==='Move';
   if(isMove&&!form.target)throw Error('Pilih tujuan Move yang sudah aktif sebelum menyimpan.');
-  const input={id:form.id||undefined,type:k,start,end,date:end,month:k==='close'?monthStart(p):undefined,counts,lines,category:k==='expense'?form.category:null,target:isMove?form.target:null,mapping:isMove?Object.entries(form.mapping||{}).map(([source,target])=>({source,target})):[]};
+  const input={id:form.id||undefined,...(form.id?{edit_version:form.editVersion}:{}),type:k,start,end,date:end,month:k==='close'?monthStart(p):undefined,counts,lines,category:k==='expense'?form.category:null,target:isMove?form.target:null,mapping:isMove?Object.entries(form.mapping||{}).map(([source,target])=>({source,target})):[]};
   if(!isCount&&!lines.length)throw Error('Isi minimal satu jumlah lebih dari 0.');
   const moveSummary=isMove?'Pindahkan dari '+(root.AppAuth?.getContext()?.activeDivisionName||'divisi ini')+' ke '+((get().targets||[]).find(t=>t.id===form.target)?.name||form.target)+'?\n'+lines.map(l=>rows.find(r=>r.key===l.key).name+': '+number(l.qty)+' '+l.unit).join('\n'):'';
   const token=viewGeneration,request=form.request;
   const refreshMaster=k==='receipt'&&receiptMayReprice(input);
+  const matches=k==='receipt'?similarReceipts(input,rows,request):[];
+  const duplicateWarning=matches.length?'Barang dan jumlah yang sama sudah tercatat pada '+dateLabel(end)+' ('+matches.slice(0,3).map(doc=>documentRef(doc)).join(', ')+(matches.length>3?', dan lainnya':'')+'). Periksa riwayat. Lanjutkan jika ini penerimaan lain.':'';
   let masterRefreshFailed=false;
   try{
    const confirmed=await confirmStock(
-    moveSummary||(k==='close'?'Hitung seluruh transaksi periode ini dan selesaikan opname?':k==='initial'?'Konfirmasi Stock Awal pertama?':k==='receipt'?'Simpan barang masuk ini?':'Simpan transaksi ini?'),
-    isMove?'Konfirmasi Move':k==='close'?'Selesaikan opname?':k==='initial'?'Konfirmasi Stock Awal?':k==='receipt'?'Simpan Barang Masuk?':'Simpan transaksi?',
-    k==='close'?'Selesaikan':k==='receipt'?'Simpan Barang Masuk':'Simpan',
+    duplicateWarning||moveSummary||(k==='close'?'Hitung seluruh transaksi periode ini dan selesaikan opname?':k==='initial'?'Konfirmasi Stock Awal pertama?':k==='receipt'?'Simpan barang masuk ini?':'Simpan transaksi ini?'),
+    duplicateWarning?'Kemungkinan Barang Masuk ganda':isMove?'Konfirmasi Move':k==='close'?'Selesaikan opname?':k==='initial'?'Konfirmasi Stock Awal?':k==='receipt'?'Simpan Barang Masuk?':'Simpan transaksi?',
+    duplicateWarning?'Tetap Simpan':k==='close'?'Selesaikan':k==='receipt'?'Simpan Barang Masuk':'Simpan',
     async progress=>{
      if(k==='initial'&&p?.status==='opening_pending')await service.resetOpening('confirm',{counts},request);
      else await service.write(isCount?k:'save',input,request);
@@ -910,6 +963,7 @@ ${transactionActions}
     return;
    }
    if(name==='restore'){await restore();return;}
+   if(name==='review-edit'){await reviewEdit();return;}
    if(name==='master'){root.go(el.dataset.soPage||'master-items');return;}
    if(name==='refresh'){const saved=snapshot();await service.read();const recovered=form&&restoreCorrectionCounts(form);if(recovered)snapshot();if(saved&&draftSaved)notice=recovered?'Data terbaru dimuat. Angka fisik opname tersimpan dipulihkan; periksa sebelum menyelesaikan.':'Data terbaru dimuat. Draft tetap tersedia.';return;}
    if(name==='configure'){
@@ -962,6 +1016,7 @@ ${transactionActions}
   }catch(error){
    historyOnly=false;expensePart='';skipRender=false;invalidKey=error.itemKey;
    if(token===viewGeneration){
+    if(error.code==='SO001'&&form?.id){form.editConflict=true;snapshot();}
     notify(error.message,actionFailureMessage(name,error));
    }
   }
