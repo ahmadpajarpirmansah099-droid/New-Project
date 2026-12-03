@@ -472,7 +472,7 @@
   const docMonth=String(doc.end||doc.start||'').slice(0,7);
   const sameMonth=!!docMonth&&docMonth===monthOf(p);
   const typeLabel=labels[doc.type]||doc.type;
-  const link=(label,action)=>`<button type="button" class="so-history-link" data-so-action="${action}" ${id}${busy?' disabled':''} aria-label="${e(label+' '+typeLabel)}">${['receipt','expense','production'].includes(doc.type)&&inline&&['edit','void'].includes(action)?receiptActionIcon(action):''}${e(label)}</button>`;
+  const link=(label,action)=>`<button type="button" class="so-history-link" data-so-action="${action}" ${id}${busy?' disabled':''} aria-label="${e(label+' '+typeLabel)}">${inline&&['edit','void'].includes(action)?receiptActionIcon(action):''}${inline&&['edit','void'].includes(action)?'<span class="so-history-action-label">'+e(label)+'</span>':e(label)}</button>`;
   const editable=sameMonth&&['active','reopened'].includes(p?.status)&&!['move_in','adjustment_in','adjustment'].includes(doc.type);
   const actions=editable?link('Edit','edit')+link('Batalkan','void'):'';
   const adjust=sameMonth&&p?.status==='active'&&doc.type==='expense'&&doc.category==='Move'?link('Penyesuaian Move','adjust'):'';
@@ -483,7 +483,8 @@
   const name=e(labels[doc.type]||doc.type)+(doc.category&&['expense','adjustment'].includes(doc.type)?' · '+e(doc.category):'');
   const voidTag=doc.void?'<span class="so-history-tag is-void">Dibatalkan</span>':'';
   const detail=doc.type==='sales'?salesHistoryRows(doc):quantityLines(doc.postings||[]);
-  const actions=historyDocumentActions(doc,p)+(doc.type==='sales'&&!doc.void?'<div class="so-history-actions">'+button('Ekspor Excel','excel-sales','data-so-id="'+e(doc.id)+'"')+'</div>':'');
+  const editActions=historyDocumentActions(doc,p,true);
+  const actions=(editActions?'<div class="so-history-actions so-history-compact-actions">'+editActions+'</div>':'')+(doc.type==='sales'&&!doc.void?'<div class="so-history-actions">'+button('Ekspor Excel','excel-sales','data-so-id="'+e(doc.id)+'"')+'</div>':'');
   if(original)return `<li class="so-history-compact">
    <div class="so-history-entry"><div><strong>${name}</strong></div>${voidTag}</div>
    <details><summary>Rincian transaksi</summary>${detail}</details>${actions}

@@ -13058,6 +13058,65 @@ html {
   border-left: 1px solid var(--ui-line);
   content: '';
 }
+#page-stock-opname .so-history-link .so-history-action-label { font: inherit; }
+.so-history-compact-actions .so-history-link svg { display: none; }
+
+@media (max-width: 640px) {
+  .so-item-history .so-history .so-date-material-row--actions:has(> .so-receipt-history-detail:only-of-type > .so-history-actions):not(:has([data-so-action="adjust"])) {
+    grid-template-columns: minmax(0,1fr) auto auto;
+    column-gap: 4px;
+  }
+  .so-date-material-row--actions > .so-receipt-history-detail:only-of-type:has(> .so-history-actions):not(:has([data-so-action="adjust"])) { display: contents; }
+  .so-date-material-row--actions > .so-receipt-history-detail:only-of-type > :is(small, dl) { grid-column: 1 / -1; }
+  .so-item-history .so-date-material-row--actions .so-receipt-history-detail {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .so-date-material-row--actions > .so-receipt-history-detail:is(:not(:only-of-type), :has([data-so-action="adjust"])) { display: grid; }
+  .so-date-material-row--actions .so-receipt-history-detail > dl { grid-column: 1 / -1; }
+  .so-item-history .so-history .so-date-material-row--actions .so-receipt-history-detail > .so-history-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    grid-column: -2 / -1;
+    grid-row: 1;
+    gap: 0;
+    margin: 0;
+    border: 0;
+  }
+  #page-stock-opname .so-date-material-row--actions .so-history-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 36px;
+    padding: 0;
+  }
+  .so-date-material-row--actions .so-history-link + .so-history-link::before,
+  #page-stock-opname .so-history-action-label { display: none; }
+  .so-item-history .so-history .so-date-material-row--actions .so-history-link[data-so-action="adjust"] {
+    flex: 0 0 100%;
+    justify-content: flex-end;
+  }
+  .so-item-history .so-history .so-date-material-row--actions .so-history-actions:has([data-so-action="adjust"]) {
+    flex-wrap: wrap;
+  }
+  .so-history-compact:has(> .so-history-compact-actions) { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+  .so-history-compact:has(> .so-history-compact-actions) > .so-history-compact-details { grid-area: 1 / 1 / 2 / -1; }
+  .so-history-compact:has(> .so-history-compact-actions) > details > summary { padding-inline-end: 80px; }
+  .so-history-compact > .so-history-compact-actions {
+    grid-area: 1 / 2;
+    align-self: start;
+    gap: 0;
+    z-index: 1;
+  }
+  #page-stock-opname .so-history-compact-actions > .so-history-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .so-history-compact-actions .so-history-link svg { display: block; }
+}
 
 #page-stock-opname .so-item-history .so-history-more button { font-size: 11px; }
 #page-stock-opname .so-receipt-reference-form .flt > .flt-label { font-size: 11px; }
