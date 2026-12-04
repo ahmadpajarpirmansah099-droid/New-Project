@@ -57,6 +57,15 @@ test('browser source does not contain privileged credentials', () => {
   assert.deepEqual(findings, [], 'Privileged credentials must never be included in browser source.');
 });
 
+test('index.html loads no remote scripts and keeps a strict CSP', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const remoteScripts = [...html.matchAll(/<script[^>]*\ssrc="(https?:)?\/\//gi)];
+  assert.equal(remoteScripts.length, 0, 'Vendor scripts into assets/vendor/ instead of loading them from a CDN.');
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  assert.ok(csp, 'index.html must declare a Content-Security-Policy.');
+  assert.match(csp[1], /script-src 'self'(;|$)/, "script-src must stay 'self' only.");
+});
+
 test('Supabase browser client uses a publishable key', () => {
   const authSource = fs.readFileSync(path.join(rootDir, 'assets/js/auth.js'), 'utf8');
   const keyMatch = authSource.match(/const SUPABASE_PUBLISHABLE_KEY\s*=\s*(['"])([^'"]+)\1/);
