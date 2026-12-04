@@ -953,19 +953,36 @@ test('daily receipt history totals repeated materials without original records',
 
 
 
-test('multi-item receipt shows its transaction actions beside each related material row',async()=>{
+test('cancelling one item after editing a receipt leaves the other item and invoice in history',async()=>{
  const t=runtime();
- t.data.state.documents=[{id:'receipt-multi',period_id:'period',type:'receipt',start:TEST_TODAY,end:TEST_TODAY,postings:[
-  {key:'m:a',name:'Susu',qty:10,unit:'ML'},
-  {key:'m:b',name:'Gula',qty:20,unit:'GR'}
- ]}];
+ t.data.catalog[0].name='Apple Juice';
+ t.data.catalog.push({key:'m:b',name:'Dulce',unit:'CAN',units:[{unit:'CAN',factor:1}]});
+ const apple={key:'m:a',qty:'1',unit:'ML',invoice_total:'',note:'Bukti uji'};
+ const dulce={key:'m:b',qty:'1',unit:'CAN',invoice_total:'12000',note:'Bukti uji'};
+ const postings=lines=>lines.map(line=>({key:line.key,name:t.data.catalog.find(item=>item.key===line.key).name,qty:Number(line.qty),unit:line.unit}));
+ const receipt={id:'receipt-multi',period_id:'period',type:'receipt',start:TEST_TODAY,end:TEST_TODAY,edit_version:'original',lines:[apple,dulce],postings:postings([apple,dulce])};
+ t.data.state.documents=[receipt];
+ t.beforeWrite(input=>{
+  if(input.lines)Object.assign(receipt,{lines:input.lines,postings:postings(input.lines),edit_version:'updated-'+t.writes.length});
+  else receipt.void=true;
+ });
  await t.ui.open('receipt');
- const html=t.page.innerHTML;
- assert.equal((html.match(/class="so-date-material-row so-date-material-row--actions"/g)||[]).length,2);
- assert.equal((html.match(/data-so-action="void" data-so-id="receipt-multi"/g)||[]).length,2);
- await t.click('void',{soId:'receipt-multi'});
- assert.equal(t.writes.at(-1).action,'void');
- assert.equal(t.writes.at(-1).input.id,'receipt-multi');
+ assert.match(t.page.innerHTML,/data-so-action="void" data-so-id="receipt-multi" data-so-key="m:a"/);
+ assert.match(t.page.innerHTML,/data-so-action="void" data-so-id="receipt-multi" data-so-key="m:b"/);
+ await t.click('edit',{soId:receipt.id});
+ t.input({soProp:'qty',soKey:'m:a'},'2');
+ await t.click('submit');
+ await t.ui.open('receipt');
+ assert.match(t.page.innerHTML,/Apple Juice<\/span><strong>2 ML/);
+ await t.click('void',{soId:receipt.id,soKey:'m:a'});
+ assert.equal(t.writes.at(-1).action,'save');
+ assert.deepEqual(t.writes.at(-1).input,{
+  id:receipt.id,type:'receipt',start:TEST_TODAY,end:TEST_TODAY,edit_version:'updated-1',lines:[dulce]
+ });
+ assert.match(t.confirmations.at(-1),/Batalkan Apple Juice/);
+ assert.doesNotMatch(t.page.innerHTML,/Apple Juice<\/span><strong>/);
+ assert.match(t.page.innerHTML,/Dulce<\/span><strong>1 CAN/);
+ assert.match(t.page.innerHTML,/Total invoice<\/dt><dd>Rp12\.000/);
 });
 
 test('grouped Barang Masuk history exposes per-transaction cancellation and updates stock',async()=>{
@@ -973,9 +990,20 @@ test('grouped Barang Masuk history exposes per-transaction cancellation and upda
  t.data.state.documents=[{id:'receipt-1',period_id:'period',type:'receipt',start:TEST_TODAY,end:TEST_TODAY,postings:[{key:'m:a',name:'Susu',qty:10,unit:'ML'}]}];
  await t.ui.open('receipt');
  assert.match(t.page.innerHTML,/data-so-action="void" data-so-id="receipt-1"/);
- await t.click('void',{soId:'receipt-1'});
+ await t.click('void',{soId:'receipt-1',soKey:'m:a'});
  assert.equal(t.writes.at(-1).action,'void');
  assert.equal(t.writes.at(-1).input.id,'receipt-1');
+});
+
+test('receipt item cancellation refuses to drop other items when the original lines are incomplete',async()=>{
+ const t=runtime();
+ t.data.state.documents=[{id:'receipt-legacy',period_id:'period',type:'receipt',start:TEST_TODAY,end:TEST_TODAY,
+  lines:[{key:'m:a',qty:'10',unit:'ML'}],
+  postings:[{key:'m:a',name:'Apple Juice',qty:10,unit:'ML'},{key:'m:b',name:'Dulce',qty:1,unit:'CAN'}]}];
+ await t.ui.open('receipt');
+ await t.click('void',{soId:'receipt-legacy',soKey:'m:a'});
+ assert.equal(t.writes.length,0);
+ assert.match(t.toasts.at(-1),/Rincian transaksi tidak lengkap/);
 });
 
 test('selecting a receipt item expands only its card without replacing the form or prior amounts', async () => {
@@ -1295,11 +1323,11 @@ test('Stock Opname confirms cancellation, Move adjustment, and period actions', 
   const t = runtime();
   const doc = { id: 'receipt-1', type: 'receipt', start: TEST_TODAY, end: TEST_TODAY, postings: [{ key: 'm:a', name: 'Susu', qty: 2, unit: 'ML' }] };
   t.data.state.documents.push(doc);
-  await t.click('void', { soId: doc.id });
-  assert.match(t.toasts.at(-1), /Transaksi .* dibatalkan\./);
+  await t.click('void', { soId: doc.id, soKey: 'm:a' });
+  assert.match(t.toasts.at(-1), /Susu dibatalkan dari transaksi/);
 
   t.writeFails(true);
-  await t.click('void', { soId: doc.id });
+  await t.click('void', { soId: doc.id, soKey: 'm:a' });
   assert.match(t.toasts.at(-1), /Pembatalan transaksi gagal\. Koneksi terputus/);
   t.writeFails(false);
 
