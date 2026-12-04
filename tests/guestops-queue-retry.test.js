@@ -7,6 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const queuePath = path.join(__dirname, '..', 'assets/js/guestops-queue.js');
+const detailPath = path.join(__dirname, '..', 'assets/js/guestops-detail.js');
 
 function createRuntime() {
   const smokingGroupClasses = new Set();
@@ -68,6 +69,7 @@ function createRuntime() {
   runtime.GuestOpsService = { nextTicket: async () => tickets[ticketCalls++] };
 
   vm.createContext(runtime);
+  vm.runInContext(fs.readFileSync(detailPath, 'utf8'), runtime, { filename: 'guestops-detail.js' });
   vm.runInContext(fs.readFileSync(queuePath, 'utf8'), runtime, { filename: 'guestops-queue.js' });
   runtime.renderAll = () => {};
 
