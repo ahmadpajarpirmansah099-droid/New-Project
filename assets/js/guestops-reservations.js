@@ -479,7 +479,7 @@ async function cancelReservation(id) {
 
   reservationSeatInFlight.add(id);
   const actionButton = typeof HTMLButtonElement !== 'undefined' && this instanceof HTMLButtonElement ? this : null;
-  const restoreButton = beginReservationSeatLoading(actionButton);
+  const restoreButton = beginGuestActionLoading(actionButton);
   const previousStatus = reservation.status;
   reservation.status = 'cancelled';
   reservation.cancelledAt = Date.now();
@@ -508,22 +508,6 @@ async function cancelReservation(id) {
 
 const reservationSeatInFlight = new Set();
 
-function beginReservationSeatLoading(button) {
-  if (!button || !(button instanceof HTMLButtonElement)) return () => {};
-  const previousHtml = button.innerHTML;
-  const wasDisabled = button.disabled;
-  button.disabled = true;
-  button.classList.add('guest-action-loading');
-  button.setAttribute('aria-busy', 'true');
-  button.innerHTML = '<span class="guest-action-spinner" aria-hidden="true"></span><span>Menyimpan...</span>';
-  return () => {
-    if (!button.isConnected) return;
-    button.disabled = wasDisabled;
-    button.classList.remove('guest-action-loading');
-    button.removeAttribute('aria-busy');
-    button.innerHTML = previousHtml;
-  };
-}
 
 function seatReservation(id) {
   const reservation = state.reservations.find(item => item.id === id);
@@ -554,7 +538,7 @@ async function confirmSeatReservation(event, id) {
   reservationSeatInFlight.add(id);
   const form = event.target;
   const submitButton = event.submitter || form.querySelector('button[type="submit"]');
-  const restoreButton = beginReservationSeatLoading(submitButton);
+  const restoreButton = beginGuestActionLoading(submitButton);
 
   try {
     const result = await window.GuestOpsService.seatReservation(id, table);
