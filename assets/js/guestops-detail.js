@@ -252,7 +252,7 @@ function editGuest(id) {
   if (!guest) return;
 
   sheetGuest = id;
-  openSheet(`<div class="sheet-head"><h2>Koreksi data tamu</h2><button class="close" data-app-action="openDetail" data-app-id="${id}">✕</button></div><form data-app-submit="saveEdit" data-app-id="${id}"><div class="field flt"><label class="flt-label" for="editName">Nama tamu *</label><input id="editName" aria-label="Nama tamu" placeholder=" " required value="${esc(guest.name)}"></div><div class="field flt"><label class="flt-label" for="editPack">Jumlah pack *</label><input id="editPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="30" required value="${guest.pack}"></div><div class="field flt"><label class="flt-label" for="editPhone">WhatsApp</label><input id="editPhone" aria-label="WhatsApp" placeholder=" " value="${esc(guest.phone)}"></div><div class="field flt"><label class="flt-label" for="editReason">Tuliskan alasan perubahan data...</label><textarea id="editReason" aria-label="Alasan koreksi" placeholder=" " maxlength="500" required></textarea></div><div class="sheet-actions"><button type="button" class="secondary" data-app-action="openDetail" data-app-id="${id}">Kembali</button><button class="primary">Simpan koreksi</button></div></form>`);
+  openSheet(`<div class="sheet-head"><h2>Koreksi data tamu</h2><button class="close" data-app-action="openDetail" data-app-id="${id}">✕</button></div><form data-app-submit="saveEdit" data-app-id="${id}"><div class="field flt"><label class="flt-label" for="editName">Nama tamu *</label><input id="editName" aria-label="Nama tamu" placeholder=" " required value="${esc(guest.name)}"></div><div class="field flt"><label class="flt-label" for="editPack">Jumlah pack *</label><input id="editPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="${guestPackLimit}" required value="${guest.pack}"></div><div class="field flt"><label class="flt-label" for="editPhone">WhatsApp</label><input id="editPhone" aria-label="WhatsApp" placeholder=" " value="${esc(guest.phone)}"></div><div class="field flt"><label class="flt-label" for="editReason">Tuliskan alasan perubahan data...</label><textarea id="editReason" aria-label="Alasan koreksi" placeholder=" " maxlength="500" required></textarea></div><div class="sheet-actions"><button type="button" class="secondary" data-app-action="openDetail" data-app-id="${id}">Kembali</button><button class="primary">Simpan koreksi</button></div></form>`);
 }
 
 async function saveEdit(event, id) {
@@ -273,8 +273,16 @@ async function saveEdit(event, id) {
     return;
   }
 
+  const packInput = $('editPack');
+  const pack = Number(packInput.value);
+  if (!validGuestPack(pack)) {
+    toast('Jumlah pack tamu harus 1–'+guestPackLimit+'.','error');
+    packInput.focus();
+    return;
+  }
+
   guest.name = $('editName').value.trim();
-  guest.pack = Number($('editPack').value);
+  guest.pack = pack;
   guest.phone = $('editPhone').value.trim();
 
   try {

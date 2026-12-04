@@ -28,6 +28,8 @@ function runtime() {
     GuestOpsService: {
       isReady: () => true,
       async persist() { writes++; if (error) throw error; },
+      async nextTicket() { return 'WL-001'; },
+      async correctGuest() { writes++; },
       async seatReservation(id) {
         seats++;
         return { guest: { id: 'seated-guest', ticket: 'WL-002' }, reservation: { status: 'seated' } };
@@ -46,9 +48,9 @@ function runtime() {
   context.openDetail = () => {};
   const state = vm.runInContext('state', context);
   const date = vm.runInContext('todayKey()', context);
-  const reservation = { id: 'reservation', code: 'RSV-005', pack: 100, date, time: '19:00', name: 'Tamu uji', status: 'pending' };
+  const reservation = { id: 'reservation', code: 'RSV-005', pack: 101, date, time: '19:00', name: 'Tamu uji', status: 'pending' };
   state.reservations.push(reservation);
-  for (const [field, value] of Object.entries({ rEditId: reservation.id, rName: reservation.name, rPack: '100', rDate: date, rTime: '19:00',
+  for (const [field, value] of Object.entries({ rEditId: reservation.id, rName: reservation.name, rPack: '101', rDate: date, rTime: '19:00',
     rPhone: '', rSmoking: 'Non Smoking', rNote: '', rTable: 'A1' })) fields[field] = { value, focus() {} };
   const event = () => ({ preventDefault() {}, submitter: new Button(), target: {} });
   return { context, fields, state, reservation, notification, event, Button, markup: () => markup,
@@ -73,21 +75,48 @@ test('legacy over-capacity reservation can be corrected before seating', async (
   const t = runtime();
   t.context.seatReservation(t.reservation.id);
   assert.match(t.markup(), /Edit reservasi/);
-  assert.match(t.markup(), /id="rPack"[^>]*max="30"[^>]*value="100"/);
-  assert.match(t.notification.textContent, /1–30 pack/);
+  assert.match(t.markup(), /id="rPack"[^>]*max="100"[^>]*value="101"/);
+  assert.match(t.notification.textContent, /1–100 pack/);
   await t.context.confirmSeatReservation(t.event(), t.reservation.id);
   await t.context.saveReservation(t.event());
   assert.equal(t.writes(), 0);
   assert.equal(t.seats(), 0);
-  assert.equal(t.reservation.pack, 100);
-  t.fields.rPack.value = '30';
+  assert.equal(t.reservation.pack, 101);
+  t.fields.rPack.value = '100';
   await t.context.saveReservation(t.event());
-  assert.equal(t.reservation.pack, 30);
+  assert.equal(t.reservation.pack, 100);
   assert.equal(t.writes(), 1);
   t.context.seatReservation(t.reservation.id);
   assert.match(t.markup(), /Konfirmasi duduk/);
   assert.equal(await t.context.confirmSeatReservation(t.event(), t.reservation.id), true);
   assert.equal(t.seats(), 1);
+});
+
+test('adding and correcting a guest both accept 100 pack and reject 101', async () => {
+  const t = runtime();
+  for (const [field, value] of Object.entries({ initialStatus: 'waiting', guestSmoking: 'false', guestName: 'Uji', guestPack: '101',
+    guestPhone: '', editName: 'Uji', editPack: '101', editPhone: '', editReason: 'Koreksi jumlah' })) {
+    t.fields[field] = { value, focus() {} };
+  }
+  const event = { ...t.event(), target: { tagName: 'FORM' } };
+  await t.context.saveGuest(event);
+  assert.equal(t.writes(), 0);
+  assert.match(t.notification.textContent, /1–100/);
+  t.fields.guestPack.value = '100';
+  t.fields.packValue = { classList: { add() {}, remove() {} } };
+  t.context.changePack(1);
+  assert.equal(Number(t.fields.guestPack.value), 100);
+  await t.context.saveGuest(event);
+  const [guest] = t.state.guests;
+  assert.equal(guest.pack, 100);
+  assert.equal(t.writes(), 1);
+  await t.context.saveEdit(event, guest.id);
+  assert.equal(t.writes(), 1);
+  assert.match(t.notification.textContent, /1–100/);
+  t.fields.editPack.value = '100';
+  await t.context.saveEdit(event, guest.id);
+  assert.equal(t.writes(), 2);
+  assert.equal(guest.pack, 100);
 });
 
 test('cancel action is available in pending reservation details and refreshes them on success', async () => {

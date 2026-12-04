@@ -3,8 +3,6 @@
     ========================================================= */
 let reservationMonth = todayKey().slice(0, 7);
 let reservationDate = todayKey();
-const reservationPackLimit = 30;
-const validReservationPack = pack => Number.isInteger(pack) && pack >= 1 && pack <= reservationPackLimit;
 
 const reservationStatusLabel = status => ({
   pending: 'Menunggu Reservasi',
@@ -237,7 +235,7 @@ function openReservationForm(id) {
  openSheet('<div class="sheet-head"><h2>'+(r?'Edit reservasi':'Reservasi baru')+'</h2><button class="close" data-app-action="closeSheet">✕</button></div>'+
  '<form data-app-submit="saveReservation"><input id="rEditId" type="hidden" value="'+v(r?.id||'')+'">'+
  '<div class="field flt"><label class="flt-label" for="rName">Nama tamu *</label><input id="rName" aria-label="Nama tamu" placeholder=" " required maxlength="120" value="'+v(r?.name||'')+'"></div>'+
- '<div class="field flt"><label class="flt-label" for="rPack">Jumlah pack (maks. '+reservationPackLimit+') *</label><input id="rPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="'+reservationPackLimit+'" value="'+v(r?.pack||2)+'" required></div>'+
+ '<div class="field flt"><label class="flt-label" for="rPack">Jumlah pack (maks. '+guestPackLimit+') *</label><input id="rPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="'+guestPackLimit+'" value="'+v(r?.pack||2)+'" required></div>'+
  '<div class="field flt flt--static"><label class="flt-label" for="rDateTrigger">Tanggal reservasi *</label><input id="rDate" type="hidden" value="'+date+'"><button class="reservation-picker-trigger" id="rDateTrigger" type="button" data-app-action="openReservationDatePicker"><span id="rDateLabel">'+historyDateLabel(date)+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button></div>'+
  '<div class="field flt flt--static"><label class="flt-label" for="rTimeTrigger">Jam reservasi *</label><input id="rTime" type="hidden" value="'+time+'"><button class="reservation-picker-trigger" id="rTimeTrigger" type="button" data-app-action="openReservationTimePicker"><span id="rTimeLabel">'+time.replace(':','.')+' WIB</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button></div>'+
  '<div class="field flt"><label class="flt-label" for="rPhone">WhatsApp (opsional)</label><input id="rPhone" aria-label="WhatsApp (opsional)" placeholder=" " inputmode="tel" maxlength="24" value="'+v(r?.phone||'')+'"></div>'+
@@ -430,7 +428,7 @@ async function saveReservation(e) {
  const id=$('rEditId')?.value||'',existing=id?state.reservations.find(x=>x.id===id):null;
  if(id&&!existing){toast('Reservasi tidak ditemukan');return;}
  const name=$('rName').value.trim(),pack=Number($('rPack').value),date=$('rDate').value,time=$('rTime').value,phone=$('rPhone').value.trim(),smoking=$('rSmoking').value,note=$('rNote').value.trim();
- if(!validReservationPack(pack)){toast('Jumlah pack reservasi harus 1–'+reservationPackLimit+'.','error');$('rPack').focus();return;}
+ if(!validGuestPack(pack)){toast('Jumlah pack reservasi harus 1–'+guestPackLimit+'.','error');$('rPack').focus();return;}
  if(!name||!date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast('Lengkapi data reservasi terlebih dahulu');return;}
  if(!existing&&(date<todayKey()||(date===todayKey()&&time<new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())))){toast('Tanggal dan jam tidak boleh di masa lalu');return;}
  if(phone&&!/^(\+?62|0)\d{8,13}$/.test(phone.replace(/[\s-]/g,''))){toast('Format WhatsApp belum sesuai');return;}
@@ -515,9 +513,9 @@ async function cancelReservation(id) {
 const reservationSeatInFlight = new Set();
 
 function checkReservationPackForSeating(reservation) {
-  if (validReservationPack(Number(reservation.pack))) return true;
+  if (validGuestPack(Number(reservation.pack))) return true;
   openReservationForm(reservation.id);
-  toast('Ubah jumlah reservasi menjadi 1–'+reservationPackLimit+' pack sebelum mendudukkan tamu.','error');
+  toast('Ubah jumlah reservasi menjadi 1–'+guestPackLimit+' pack sebelum mendudukkan tamu.','error');
   $('rPack')?.focus();
   return false;
 }
