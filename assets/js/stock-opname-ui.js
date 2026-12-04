@@ -455,13 +455,18 @@
   const paths=pencil?'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>':'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6m0-6 6 6"/>';
   return `<svg data-lucide="${pencil?'pencil':'circle-x'}" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
  }
- function historyDocumentActions(doc,p,inline=false){
+ function historyDocumentActions(doc,p,inline=false,receiptItem){
   if(doc.void||(doc.type==='expense'&&doc.category==='Move'&&get().state.documents.some(entry=>entry.adjusts===doc.id)))return '';
   const id=`data-so-id="${e(doc.id)}"`;
   const docMonth=String(doc.end||doc.start||'').slice(0,7);
   const sameMonth=!!docMonth&&docMonth===monthOf(p);
   const typeLabel=labels[doc.type]||doc.type;
-  const link=(label,action)=>`<button type="button" class="so-history-link" data-so-action="${action}" ${id}${busy?' disabled':''} aria-label="${e(label+' '+typeLabel)}">${inline&&['edit','void'].includes(action)?receiptActionIcon(action):''}${inline&&['edit','void'].includes(action)?'<span class="so-history-action-label">'+e(label)+'</span>':e(label)}</button>`;
+  const link=(label,action)=>{
+   const item=action==='void'?receiptItem:null;
+   const key=item?` data-so-key="${e(item.key)}"`:'';
+   const icon=inline&&['edit','void'].includes(action);
+   return `<button type="button" class="so-history-link" data-so-action="${action}" ${id}${key}${busy?' disabled':''} aria-label="${e(label+' '+(item?.name||typeLabel))}">${icon?receiptActionIcon(action)+'<span class="so-history-action-label">'+e(label)+'</span>':e(label)}</button>`;
+  };
   const editable=sameMonth&&['active','reopened'].includes(p?.status)&&!['move_in','adjustment_in','adjustment'].includes(doc.type);
   const actions=editable?link('Edit','edit')+link('Batalkan','void'):'';
   const adjust=sameMonth&&p?.status==='active'&&doc.type==='expense'&&doc.category==='Move'?link('Penyesuaian Move','adjust'):'';
@@ -503,7 +508,7 @@
   return [...totals.values()].sort((a,b)=>a.name.localeCompare(b.name,'id'));
  }
  function itemHistoryDetail(doc,material){
-  const actions=historyDocumentActions(doc,period(),true);
+  const actions=historyDocumentActions(doc,period(),true,doc.type==='receipt'?material:null);
   const line=doc.lines?.find(row=>row.key===material.key);
   const time=new Date(doc.created_at||'');
   const clock=Number.isFinite(time.getTime())?time.toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'';
@@ -720,13 +725,44 @@ ${transactionActions}
   const counting=form?.kind==='close';
   return '<section class="so-layout-table" '+(counting?'id="soCountTable" tabindex="-1" ':'')+'aria-label="Tabel Stock Opname"><div class="so-table-period-label">'+e(latestPeriodLabel())+'</div><p class="so-scroll-hint">Geser tabel ke kiri untuk melihat Stok Fisik.</p><div class="so-layout-table-scroll" tabindex="0" role="region" aria-label="Kolom stok per barang"><table class="so-layout-ledger"><thead><tr><th scope="col"><span class="so-table-header-pill">NAMA ITEM</span></th>'+columns.map(label=>'<th scope="col"><span class="so-table-header-pill">'+e(label)+'</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(counting?'<a class="so-count-link" href="#soCountConfirm">Kembali ke tombol Konfirmasi</a>':'')+'</section>';
  }
+ const hasReceiptInvoice=line=>String(line.invoice_total??'')!=='';
  function receiptMayReprice(input){
-  const hasInvoice=line=>String(line.invoice_total??'')!=='';
-  if(input.id||input.lines.some(hasInvoice))return true;
+  if(input.id||input.lines.some(hasReceiptInvoice))return true;
   // A quantity-only receipt can still reapply a previous invoice price for the same item.
   const keys=new Set(input.lines.map(line=>line.key));
   return (get()?.state?.documents||[]).some(doc=>doc.type==='receipt'&&String(doc.void)!=='true'&&
-   (doc.lines||[]).some(line=>keys.has(line.key)&&hasInvoice(line)));
+   (doc.lines||[]).some(line=>keys.has(line.key)&&hasReceiptInvoice(line)));
+ }
+ async function refreshReceiptMaster(token,message){
+  render();
+  try{
+   const ctx=root.AppAuth.getContext();
+   await root.MasterDataStore.initialize(root.AppAuth.getClient(),ctx.workspaceId,ctx.activeDivisionId);
+  }catch(_){
+   if(token===viewGeneration)notify(message+', tetapi harga Master Barang belum diperbarui. Muat ulang untuk melihat harga terbaru.');
+  }
+ }
+ async function cancelReceiptItem(doc,key,token){
+  const postings=doc.postings||[],item=postings.find(row=>row.key===key);
+  if(!key||!item)throw Error('Barang tidak ditemukan pada transaksi ini.');
+  const original=doc.lines||[],lines=original.filter(line=>line.key!==key);
+  const otherPostings=postings.filter(row=>row.key!==key);
+  const partial=lines.length>0||otherPostings.length>0;
+  if(partial&&(!original.some(line=>line.key===key)||otherPostings.some(row=>!lines.some(line=>line.key===row.key))))
+   throw Error('Rincian transaksi tidak lengkap. Muat ulang sebelum membatalkan barang.');
+  const version=editVersion(doc),name=item.name||key;
+  const scope=partial?'Barang lain pada bukti ini tetap tercatat.':'Ini barang terakhir pada bukti ini.';
+  const message='Batalkan '+name+' ('+number(item.qty)+' '+item.unit+') dari transaksi '+documentRef(doc)+'? '+scope;
+  if(!await confirmStock(message,'Batalkan barang?','Batalkan barang',()=>{
+   const current=findDocument(doc.id);
+   if(token!==viewGeneration||!current||current.void||editVersion(current)!==version)
+    throw Error('Transaksi sudah berubah. Muat ulang sebelum membatalkan barang.');
+   const input=partial?{id:doc.id,type:'receipt',start:doc.start,end:doc.end,edit_version:version,lines}:{id:doc.id};
+   return service.write(partial?'save':'void',input,crypto.randomUUID());
+  })||token!==viewGeneration)return;
+  notify(name+' dibatalkan dari transaksi '+documentRef(doc)+'.');
+  if(original.some(line=>line.key===key&&hasReceiptInvoice(line)))
+   await refreshReceiptMaster(token,name+' berhasil dibatalkan');
  }
  function similarReceipts(input,rows,request){
   const quantities=new Map(input.lines.map(line=>{
@@ -798,15 +834,7 @@ ${transactionActions}
   if(isCount)selectedMonth=null;
   else if(monthOf(period())!==end.slice(0,7)&&(service.needsRefresh()||periodForDate(end)))selectedMonth=end.slice(0,7);
   notify(k==='close'?'Stock Opname selesai dan tersimpan.':(isMove?'Move':labels[k])+(input.id?' berhasil diperbarui.':' berhasil disimpan.'));
-  if(refreshMaster){
-   render();
-   try{
-    const ctx=root.AppAuth.getContext();
-    await root.MasterDataStore.initialize(root.AppAuth.getClient(),ctx.workspaceId,ctx.activeDivisionId);
-   }catch(_){
-    if(token===viewGeneration)notify('Barang Masuk berhasil disimpan, tetapi harga Master Barang belum diperbarui. Muat ulang untuk melihat harga terbaru.');
-   }
-  }
+  if(refreshMaster)await refreshReceiptMaster(token,'Barang Masuk berhasil disimpan');
  }
  function excelContext(kind,start,end,rows,periodId){
   const ctx=root.AppAuth?.getContext();
@@ -935,7 +963,9 @@ ${transactionActions}
     return;
    }
    if(name==='void'){
-    const doc=get().state.documents.find(d=>d.id===el.dataset.soId);
+    const doc=findDocument(el.dataset.soId);
+    if(!doc||doc.void)throw Error('Transaksi tidak ditemukan atau sudah dibatalkan.');
+    if(doc.type==='receipt'){await cancelReceiptItem(doc,el.dataset.soKey,token);return;}
     const summary=(doc.postings||[]).map(r=>(r.name||r.key)+': '+number(r.qty)+' '+(r.unit||'')).join('\n');
     if(await confirmStock('Batalkan seluruh transaksi '+documentRef(doc)+' pada '+dateLabel(doc.start)+'? Semua barang dalam transaksi ini akan dihitung kembali.\n'+summary,'Batalkan transaksi?','Batalkan transaksi',
      ()=>service.write('void',{id:doc.id},crypto.randomUUID())))notify('Transaksi '+documentRef(doc)+' dibatalkan.');
@@ -954,7 +984,7 @@ ${transactionActions}
   }catch(error){
    historyOnly=false;expensePart='';skipRender=false;invalidKey=error.itemKey;
    if(token===viewGeneration){
-    if(error.code==='SO001'&&form?.id)form.editConflict=true;
+    if(error.code==='SO001'&&form?.id&&(name!=='void'||form.id===el.dataset.soId))form.editConflict=true;
     if(name==='refresh'&&service.needsRefresh())notify(stockRefreshFailed);
     else notify(error.message,actionFailureMessage(name,error));
    }
