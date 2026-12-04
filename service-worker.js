@@ -1,4 +1,9 @@
 const STATIC_CACHE = "guest-operations-static-v1";
+let versionedAssetWrites = Promise.resolve();
+
+function isVersionedAsset(url) {
+  return url.searchParams.size === 1 && Boolean(url.searchParams.get("v"));
+}
 
 self.addEventListener("install", function (event) {
   self.skipWaiting();
@@ -39,11 +44,24 @@ self.addEventListener("fetch", function (event) {
     fetch(request).then(function (response) {
       if (response && response.ok && response.type === "basic") {
         const copy = response.clone();
-        event.waitUntil(
-          caches.open(STATIC_CACHE).then(function (cache) {
-            return cache.put(request, copy);
-          })
-        );
+        const versioned = isVersionedAsset(url);
+        const save = async function () {
+          const cache = await caches.open(STATIC_CACHE);
+          await cache.put(request, copy);
+          if (!versioned) return;
+
+          const versions = (await cache.keys(request, { ignoreSearch: true }))
+            .filter(function (entry) { return isVersionedAsset(new URL(entry.url)); });
+          // Retain the two most recently cached URLs so a recent open tab can still load its assets offline.
+          await Promise.all(versions.slice(0, -2).map(function (entry) { return cache.delete(entry); }));
+        };
+        if (versioned) {
+          const saved = versionedAssetWrites.then(save);
+          versionedAssetWrites = saved.catch(function () {});
+          event.waitUntil(saved);
+        } else {
+          event.waitUntil(save());
+        }
       }
       return response;
     }).catch(function () {
