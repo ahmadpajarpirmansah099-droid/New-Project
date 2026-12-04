@@ -4939,21 +4939,12 @@ body.workspace-switching .app::after{content:'Memuat divisi...';position:fixed;z
     grid-row: 3;
   }
 
-  #page-dashboard > #dashboardList {
-    grid-row: 6;
-  }
-
   #page-dashboard > .section-head h2 {
     font-size: 25px;
   }
 
   #page-dashboard > .section-head .text-btn {
     font-size: 14px;
-  }
-
-  #page-dashboard > #dashboardList {
-    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-    gap: 16px;
   }
 
   #page-dashboard > #dashboardList > .empty {
@@ -8396,11 +8387,6 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
     height: 112px;
     align-self: start;
   }
-
-  #page-dashboard > #dashboardList {
-    align-self: start;
-    min-height: 0;
-  }
 }
 
 
@@ -8473,8 +8459,6 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
     position: static;
     top: auto;
     z-index: auto;
-    height: auto;
-    max-height: min(550px, calc(100dvh - 180px));
   }
 }
 
@@ -8483,13 +8467,6 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
 @media (min-width: 900px) {
   #page-dashboard.page.active {
     grid-template-rows: auto 190px 112px auto auto;
-  }
-
-  #page-dashboard > #dashboardList {
-    grid-row: 2 / span 3;
-    min-height: min(550px, calc(100dvh - 180px));
-    height: min(550px, calc(100dvh - 180px));
-    max-height: min(550px, calc(100dvh - 180px));
   }
 
   #page-dashboard > .dashboard-reservations {
@@ -8609,14 +8586,6 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
     min-height: 112px;
     height: 112px;
     align-self: start;
-  }
-
-  #page-dashboard > #dashboardList {
-    grid-row: 2 / span 2;
-    align-self: stretch;
-    min-height: 0;
-    height: auto;
-    max-height: none;
   }
 }
 
@@ -11679,30 +11648,6 @@ button, input, select, textarea { font-family: var(--ui-font); }
 .so-form-footer .so-primary { margin-left: auto; }
 .so-history-head { margin-bottom: 12px; }
 .so-history-head h2 { margin: 0; }
-.so-history-tabs {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 6px;
-  padding: 6px;
-  background: var(--ui-surface-soft);
-  border-radius: var(--ui-radius-control);
-}
-#page-stock-opname .so-history-tabs button {
-  justify-content: space-between;
-  min-width: 0;
-  padding: 7px 9px;
-  border-color: transparent;
-  box-shadow: none;
-  text-align: left;
-  font-size: 11px;
-}
-.so-history-tabs button span {
-  overflow-wrap: normal;
-  word-break: normal;
-  hyphens: none;
-}
-.so-history-tabs button small { color: var(--so-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-#page-stock-opname .so-history-tabs button.is-active { background: var(--ui-lime); border-color: var(--ui-lime-strong); }
 .so-history { list-style: none; padding: 0; margin: 0; min-width: 0; }
 .so-history-panel {
   margin-top: 14px;
@@ -11878,30 +11823,12 @@ button, input, select, textarea { font-family: var(--ui-font); }
   letter-spacing: .04em;
   text-transform: uppercase;
 }
-.so-history-transactions {
-  display: grid;
-  margin: 12px 0 0;
-  border-top: 1px solid var(--ui-line);
-}
-.so-history-transaction {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-}
-.so-history-transaction + .so-history-transaction { border-top: 1px solid var(--ui-line); }
-.so-history-transaction-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.so-history-transaction-copy strong { font-size: 13px; line-height: 1.4; }
-.so-history-transaction-copy small { color: var(--ui-muted); font-size: 11px; line-height: 1.4; }
-.so-history-transaction .so-history-actions { padding: 0; }
 .so-history .so-result-item { background: var(--ui-surface); border-color: var(--ui-line); }
 .so-history .so-result-item > summary { min-height: 44px; cursor: pointer; }
 .so-history .so-result-total { font-variant-numeric: tabular-nums; }
 @media (max-width: 420px) {
   .so-history-date { padding: 8px 0; }
   .so-history-date > details > summary { font-size: 15px; }
-  .so-history-transaction { grid-template-columns: minmax(0,1fr); }
   .so-history .so-date-material-row,
   .so-history .so-opening-lines > div { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
   .so-history .so-date-material-row span,
@@ -11962,8 +11889,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
 #page-stock-opname .so-desktop-only { display: none; }
 @media (hover: hover) and (pointer: fine) {
   #page-stock-opname button:hover:not(:disabled) { background: var(--ui-surface-soft); border-color: #c8d1ba; }
-  #page-stock-opname button.so-primary:hover:not(:disabled),
-  #page-stock-opname .so-history-tabs button.is-active:hover { background: var(--ui-lime-strong); }
+  #page-stock-opname button.so-primary:hover:not(:disabled) { background: var(--ui-lime-strong); }
   #page-stock-opname .so-unit-options button:hover:not(:disabled) { background: var(--ui-lime-soft); }
   #page-stock-opname .so-receipt-reference-form .so-receipt-clear:hover:not(:disabled)::before {
     background: #fbe3df;
@@ -12011,12 +11937,6 @@ button, input, select, textarea { font-family: var(--ui-font); }
   .so-ledger strong { font-size: 12px; }
   .so-form-footer .so-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .so-form-footer .so-primary { margin-left: 0; }
-  #page-stock-opname .so-history-tabs button {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 3px;
-  }
   /* Receipt fields get a labelled line below the name; counting stays one line. */
   .so-receipt-ledger, .so-receipt-ledger tbody { display: block; }
   .so-receipt-ledger thead { display: none; }
@@ -12026,11 +11946,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
   .so-receipt-ledger td[data-so-label]::before { content: attr(data-so-label); display: block; margin-bottom: 6px; font-size: 11px; font-weight: 600; color: var(--so-muted); }
   .so-receipt-ledger input::placeholder { font-size: 12px; }
 }
-@media (max-width: 380px) {
-  .so-history-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
 @media (min-width: 900px) {
-  .so-history-tabs { grid-template-columns: repeat(6,minmax(0,1fr)); }
   #page-stock-opname .so-desktop-only { display: table-cell; }
   .so-count-ledger th.so-stock { width: 130px; }
   .so-count-ledger th.so-conversion { width: 150px; }
