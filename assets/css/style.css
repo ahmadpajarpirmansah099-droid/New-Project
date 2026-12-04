@@ -12952,11 +12952,21 @@ html {
 .so-item-history .so-date-material-category { display: grid; gap: 8px; }
 .so-item-history .so-history-link[data-so-action="adjust"] { grid-column: 1 / -1; }
 .so-item-history .so-history-link[data-so-action="adjust"]::before { display: none; }
-.so-receipt-history-detail { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.so-receipt-history-detail {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.so-receipt-history-detail > small { min-width: 0; }
 .so-receipt-history-detail + .so-receipt-history-detail { padding-top: 6px; border-top: 1px solid var(--ui-line); }
 .so-receipt-history-detail dl {
   display: grid;
   grid-template-columns: auto minmax(0,1fr);
+  grid-column: 1 / -1;
   gap: 4px 12px;
   font-size: 12px;
   margin: 8px 0 0;
@@ -12966,11 +12976,14 @@ html {
 .so-receipt-history-detail dt { color: var(--ui-muted); }
 .so-receipt-history-detail dd { margin: 0; }
 .so-item-history .so-receipt-history-detail .so-history-actions {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  grid-column: 2;
+  grid-row: 1;
   gap: 0;
-  margin-top: 8px;
-  border-top: 1px solid var(--ui-line);
+  margin: 0;
+  border: 0;
 }
 #page-stock-opname .so-item-history .so-history-link {
   min-height: 44px;
@@ -12989,29 +13002,14 @@ html {
 }
 #page-stock-opname .so-history-link .so-history-action-label { font: inherit; }
 .so-history-compact-actions .so-history-link svg { display: none; }
+.so-item-history .so-history .so-date-material-row--actions .so-history-actions:has([data-so-action="adjust"]) { flex-wrap: wrap; }
+.so-receipt-history-detail:has([data-so-action="adjust"]) { align-items: start; }
+.so-item-history .so-history .so-date-material-row--actions .so-history-link[data-so-action="adjust"] {
+  flex: 0 0 100%;
+  justify-content: flex-end;
+}
 
 @media (max-width: 640px) {
-  .so-item-history .so-history .so-date-material-row--actions:has(> .so-receipt-history-detail:only-of-type > .so-history-actions):not(:has([data-so-action="adjust"])) {
-    grid-template-columns: minmax(0,1fr) auto auto;
-    column-gap: 4px;
-  }
-  .so-date-material-row--actions > .so-receipt-history-detail:only-of-type:has(> .so-history-actions):not(:has([data-so-action="adjust"])) { display: contents; }
-  .so-date-material-row--actions > .so-receipt-history-detail:only-of-type > :is(small, dl) { grid-column: 1 / -1; }
-  .so-item-history .so-date-material-row--actions .so-receipt-history-detail {
-    grid-template-columns: minmax(0,1fr) auto;
-    align-items: center;
-  }
-  .so-date-material-row--actions > .so-receipt-history-detail:is(:not(:only-of-type), :has([data-so-action="adjust"])) { display: grid; }
-  .so-date-material-row--actions .so-receipt-history-detail > dl { grid-column: 1 / -1; }
-  .so-item-history .so-history .so-date-material-row--actions .so-receipt-history-detail > .so-history-actions {
-    display: flex;
-    flex-wrap: nowrap;
-    grid-column: -2 / -1;
-    grid-row: 1;
-    gap: 0;
-    margin: 0;
-    border: 0;
-  }
   #page-stock-opname .so-date-material-row--actions .so-history-link {
     display: inline-flex;
     align-items: center;
@@ -13020,13 +13018,6 @@ html {
   }
   .so-date-material-row--actions .so-history-link + .so-history-link::before,
   #page-stock-opname .so-history-action-label { display: none; }
-  .so-item-history .so-history .so-date-material-row--actions .so-history-link[data-so-action="adjust"] {
-    flex: 0 0 100%;
-    justify-content: flex-end;
-  }
-  .so-item-history .so-history .so-date-material-row--actions .so-history-actions:has([data-so-action="adjust"]) {
-    flex-wrap: wrap;
-  }
   .so-history-compact:has(> .so-history-compact-actions) { display: grid; grid-template-columns: minmax(0,1fr) auto; }
   .so-history-compact:has(> .so-history-compact-actions) > .so-history-compact-details { grid-area: 1 / 1 / 2 / -1; }
   .so-history-compact:has(> .so-history-compact-actions) > details > summary { padding-inline-end: 80px; }
