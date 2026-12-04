@@ -883,7 +883,7 @@ button:focus-visible,input:focus-visible,select:focus-visible {
 
 .toast {
   position:fixed;
-  z-index:70;
+  z-index:1202;
   bottom:calc(88px + env(safe-area-inset-bottom));
   left:50%;
   transform:translate(-50%,20px);
@@ -892,10 +892,13 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   border-radius:12px;
   font-size:11px;
   font-weight:700;
+  width:max-content;
+  max-width:calc(100% - 32px);
+  text-align:center;
   opacity:0;
   pointer-events:none;
   transition:.28s;
-  white-space:nowrap;
+  white-space:normal;
 }
 
 .toast.show {
@@ -1420,6 +1423,9 @@ body {
   background:#111225;
   box-shadow:none;
 }
+
+.toast[data-variant="success"] { background:var(--ui-olive); }
+.toast[data-variant="error"] { background:#9e2936; }
 
 .setting-row {
   border-color:#f0eff2;

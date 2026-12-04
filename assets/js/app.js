@@ -26,9 +26,10 @@ function loadState() {
   };
 }
 
-function save() {
+function save(failureMessage = '') {
+  const reportFailure = message => toast(failureMessage ? failureMessage + ' ' + message : message, failureMessage ? 'error' : '');
   if (!window.GuestOpsService || !window.GuestOpsService.isReady()) {
-    toast('Database belum siap. Data belum disimpan. Coba lagi.');
+    reportFailure('Database belum siap. Data belum disimpan. Coba lagi.');
     return Promise.resolve(false);
   }
   remoteSaveQueue = remoteSaveQueue
@@ -41,9 +42,9 @@ function save() {
     .catch(error => {
       console.error('Guest Operations database save failed:', error);
       if (error?.code === 'stale_write') {
-        toast('Data sudah diubah di perangkat lain. Perubahan ini tidak disimpan — muat ulang halaman lalu ulangi.');
+        reportFailure('Data sudah diubah di perangkat lain. Perubahan ini tidak disimpan — muat ulang halaman lalu ulangi.');
       } else {
-        toast('Data belum tersimpan ke database. Periksa koneksi lalu coba lagi.');
+        reportFailure('Data belum tersimpan ke database. Periksa koneksi lalu coba lagi.');
       }
       return false;
     });
@@ -121,9 +122,10 @@ async function saveSeatingDuration() {
   toast('Durasi Seating Time disimpan');
 }
 
-function toast(message) {
+function toast(message, variant = '') {
   const element = $('toast');
   element.textContent = message;
+  element.dataset.variant = variant;
   element.classList.add('show');
 
   clearTimeout(toastTimer);
