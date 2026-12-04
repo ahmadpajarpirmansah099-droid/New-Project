@@ -11,10 +11,39 @@ const SERVICE_ROLE_KEY =
   "";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://barapp.site",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
 };
+
+// All logins reach Supabase Auth from this function's IP, so its per-IP limit is shared by every
+// staff member. Brake each caller here first so one attacker cannot lock everyone out.
+// shortcut: counter lives per function instance (resets on cold start, not shared across instances); upgrade to a DB table if attacks are real.
+const FAIL_LIMIT = 10;
+const FAIL_WINDOW_MS = 5 * 60 * 1000;
+const failures = new Map<string, { count: number; resetAt: number }>();
+
+function clientIp(request: Request) {
+  return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "";
+}
+
+function isBlocked(ip: string, now: number) {
+  const entry = failures.get(ip);
+  if (!entry) return false;
+  if (now >= entry.resetAt) {
+    failures.delete(ip);
+    return false;
+  }
+  return entry.count >= FAIL_LIMIT;
+}
+
+function recordFailure(ip: string, now: number) {
+  if (failures.size > 1000) failures.clear();
+  const entry = failures.get(ip);
+  if (!entry || now >= entry.resetAt) failures.set(ip, { count: 1, resetAt: now + FAIL_WINDOW_MS });
+  else entry.count++;
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -88,6 +117,12 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "invalid_request" }, 400);
   }
 
+  // No IP header means we cannot tell callers apart; skip the brake rather than lock everyone together.
+  const ip = clientIp(request);
+  if (ip && isBlocked(ip, Date.now())) {
+    return jsonResponse({ error: "rate_limited" }, 429);
+  }
+
   let authResponse: Response;
   try {
     authResponse = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=password", {
@@ -121,6 +156,7 @@ Deno.serve(async (request: Request) => {
   if (!authResponse.ok) {
     const status = authResponse.status;
     const isServiceError = status >= 500;
+    if (ip && !isServiceError && status !== 429) recordFailure(ip, Date.now());
     await logAttempt({
       event_type: isServiceError ? "login_error" : "login_failed",
       attempted_email_hint: maskEmail(email),
@@ -138,5 +174,6 @@ Deno.serve(async (request: Request) => {
     );
   }
 
+  if (ip) failures.delete(ip);
   return jsonResponse(authPayload, 200);
 });
