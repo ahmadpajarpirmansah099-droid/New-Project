@@ -22,13 +22,14 @@ function beginGuestActionLoading(button, label = 'Menyimpan...') {
 
 async function setGuestStatus(id,status,tableLabel='',actionButton=null){
   const guest=state.guests.find(item=>item.id===id);
-  if(!guest||['done','cancelled'].includes(guest.status)||guestActionInFlight.has(id)||guest.status===status)return false;
-  if(status==='called'&&guest.status!=='waiting')return false;
-  if(status==='seated'&&!['waiting','called'].includes(guest.status))return false;
-  if(status==='done'&&guest.status!=='seated')return false;
-  if(status==='cancelled'&&!['waiting','called'].includes(guest.status))return false;
+  if(guestActionInFlight.has(id))return false;
+  const allowedFrom={called:['waiting'],seated:['waiting','called'],done:['seated'],cancelled:['waiting','called']};
+  if(!guest||!Object.hasOwn(allowedFrom,status)||!allowedFrom[status].includes(guest.status)){
+    toast('Status tamu tidak bisa diubah. Muat ulang daftar tamu dan coba lagi.','error');
+    return false;
+  }
   const normalizedTable=String(tableLabel||'').trim();
-  if(status==='seated'&&!normalizedTable){toast('Nomor meja wajib diisi sebelum mendudukkan tamu');return false;}
+  if(status==='seated'&&!normalizedTable){toast('Nomor meja wajib diisi sebelum mendudukkan tamu','error');return false;}
 
   const clickedButton = actionButton || (
     typeof HTMLButtonElement !== 'undefined' && this instanceof HTMLButtonElement ? this : null
@@ -43,21 +44,20 @@ async function setGuestStatus(id,status,tableLabel='',actionButton=null){
     if(status==='seated'){guest.resolved=guest.resolved||now;guest.seatedAt=now;guest.tableLabel=normalizedTable}else if(status==='cancelled')guest.resolved=guest.resolved||now;
     const labels={called:'Dipanggil',seated:'Duduk',done:'Selesai',cancelled:'Dibatalkan'};
     guest.audit.push({at:now,label:labels[status]||status,detail:status==='seated'?'Meja '+normalizedTable:''});
-    if (await save() === false) {
+    if (await save('Status tamu gagal diubah.') === false) {
       Object.assign(guest, previous);
       renderAll();
       return false;
     }
     renderAll();
     if($('sheet').classList.contains('show'))openDetail(id);
-    const messages={called:'Tamu dipanggil',seated:'Tamu sudah duduk',done:'Kunjungan ditandai selesai',cancelled:'Antrean dibatalkan'};
-    toast(messages[status]||'Status tamu diperbarui');
+    toast('Status tamu berhasil diubah menjadi '+labels[status]+'.','success');
     return true;
   } catch (error) {
     Object.assign(guest, previous);
     console.error('Guest status update failed:', error);
     renderAll();
-    toast('Status tamu belum berhasil disimpan. Coba lagi.');
+    toast('Status tamu gagal diubah. Coba lagi.','error');
     return false;
   } finally {
     guestActionInFlight.delete(id);
@@ -252,7 +252,7 @@ function editGuest(id) {
   if (!guest) return;
 
   sheetGuest = id;
-  openSheet(`<div class="sheet-head"><h2>Koreksi data tamu</h2><button class="close" data-app-action="openDetail" data-app-id="${id}">✕</button></div><form data-app-submit="saveEdit" data-app-id="${id}"><div class="field flt"><label class="flt-label" for="editName">Nama tamu *</label><input id="editName" aria-label="Nama tamu" placeholder=" " required value="${esc(guest.name)}"></div><div class="field flt"><label class="flt-label" for="editPack">Jumlah pack *</label><input id="editPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="30" required value="${guest.pack}"></div><div class="field flt"><label class="flt-label" for="editPhone">WhatsApp</label><input id="editPhone" aria-label="WhatsApp" placeholder=" " value="${esc(guest.phone)}"></div><div class="field flt"><label class="flt-label" for="editReason">Tuliskan alasan perubahan data...</label><textarea id="editReason" aria-label="Alasan koreksi" placeholder=" " maxlength="500" required></textarea></div><div class="sheet-actions"><button type="button" class="secondary" data-app-action="openDetail" data-app-id="${id}">Kembali</button><button class="primary">Simpan koreksi</button></div></form>`);
+  openSheet(`<div class="sheet-head"><h2>Koreksi data tamu</h2><button class="close" data-app-action="openDetail" data-app-id="${id}">✕</button></div><form data-app-submit="saveEdit" data-app-id="${id}"><div class="field flt"><label class="flt-label" for="editName">Nama tamu *</label><input id="editName" aria-label="Nama tamu" placeholder=" " required value="${esc(guest.name)}"></div><div class="field flt"><label class="flt-label" for="editPack">Jumlah pack *</label><input id="editPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="${guestPackLimit}" required value="${guest.pack}"></div><div class="field flt"><label class="flt-label" for="editPhone">WhatsApp</label><input id="editPhone" aria-label="WhatsApp" placeholder=" " value="${esc(guest.phone)}"></div><div class="field flt"><label class="flt-label" for="editReason">Tuliskan alasan perubahan data...</label><textarea id="editReason" aria-label="Alasan koreksi" placeholder=" " maxlength="500" required></textarea></div><div class="sheet-actions"><button type="button" class="secondary" data-app-action="openDetail" data-app-id="${id}">Kembali</button><button class="primary">Simpan koreksi</button></div></form>`);
 }
 
 async function saveEdit(event, id) {
@@ -273,8 +273,16 @@ async function saveEdit(event, id) {
     return;
   }
 
+  const packInput = $('editPack');
+  const pack = Number(packInput.value);
+  if (!validGuestPack(pack)) {
+    toast('Jumlah pack tamu harus 1–'+guestPackLimit+'.','error');
+    packInput.focus();
+    return;
+  }
+
   guest.name = $('editName').value.trim();
-  guest.pack = Number($('editPack').value);
+  guest.pack = pack;
   guest.phone = $('editPhone').value.trim();
 
   try {
@@ -284,11 +292,11 @@ async function saveEdit(event, id) {
     await window.GuestOpsService.correctGuest(guest, reason);
     renderAll();
     openDetail(id);
-    toast('Koreksi berhasil disimpan');
+    toast('Koreksi data tamu berhasil disimpan.','success');
   } catch (error) {
     Object.assign(guest, previous);
     console.error(error);
-    toast('Koreksi belum berhasil disimpan ke database');
+    toast('Koreksi data tamu gagal disimpan. Coba lagi.','error');
   }
 }
 

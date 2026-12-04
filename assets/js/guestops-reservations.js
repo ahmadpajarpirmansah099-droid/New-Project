@@ -235,7 +235,7 @@ function openReservationForm(id) {
  openSheet('<div class="sheet-head"><h2>'+(r?'Edit reservasi':'Reservasi baru')+'</h2><button class="close" data-app-action="closeSheet">✕</button></div>'+
  '<form data-app-submit="saveReservation"><input id="rEditId" type="hidden" value="'+v(r?.id||'')+'">'+
  '<div class="field flt"><label class="flt-label" for="rName">Nama tamu *</label><input id="rName" aria-label="Nama tamu" placeholder=" " required maxlength="120" value="'+v(r?.name||'')+'"></div>'+
- '<div class="field flt"><label class="flt-label" for="rPack">Jumlah pack *</label><input id="rPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="500" value="'+v(r?.pack||2)+'" required></div>'+
+ '<div class="field flt"><label class="flt-label" for="rPack">Jumlah pack (maks. '+guestPackLimit+') *</label><input id="rPack" aria-label="Jumlah pack" placeholder=" " type="number" min="1" max="'+guestPackLimit+'" value="'+v(r?.pack||2)+'" required></div>'+
  '<div class="field flt flt--static"><label class="flt-label" for="rDateTrigger">Tanggal reservasi *</label><input id="rDate" type="hidden" value="'+date+'"><button class="reservation-picker-trigger" id="rDateTrigger" type="button" data-app-action="openReservationDatePicker"><span id="rDateLabel">'+historyDateLabel(date)+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button></div>'+
  '<div class="field flt flt--static"><label class="flt-label" for="rTimeTrigger">Jam reservasi *</label><input id="rTime" type="hidden" value="'+time+'"><button class="reservation-picker-trigger" id="rTimeTrigger" type="button" data-app-action="openReservationTimePicker"><span id="rTimeLabel">'+time.replace(':','.')+' WIB</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button></div>'+
  '<div class="field flt"><label class="flt-label" for="rPhone">WhatsApp (opsional)</label><input id="rPhone" aria-label="WhatsApp (opsional)" placeholder=" " inputmode="tel" maxlength="24" value="'+v(r?.phone||'')+'"></div>'+
@@ -428,7 +428,8 @@ async function saveReservation(e) {
  const id=$('rEditId')?.value||'',existing=id?state.reservations.find(x=>x.id===id):null;
  if(id&&!existing){toast('Reservasi tidak ditemukan');return;}
  const name=$('rName').value.trim(),pack=Number($('rPack').value),date=$('rDate').value,time=$('rTime').value,phone=$('rPhone').value.trim(),smoking=$('rSmoking').value,note=$('rNote').value.trim();
- if(!name||!Number.isInteger(pack)||pack<1||pack>500||!date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast('Lengkapi data reservasi terlebih dahulu');return;}
+ if(!validGuestPack(pack)){toast('Jumlah pack reservasi harus 1–'+guestPackLimit+'.','error');$('rPack').focus();return;}
+ if(!name||!date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast('Lengkapi data reservasi terlebih dahulu');return;}
  if(!existing&&(date<todayKey()||(date===todayKey()&&time<new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())))){toast('Tanggal dan jam tidak boleh di masa lalu');return;}
  if(phone&&!/^(\+?62|0)\d{8,13}$/.test(phone.replace(/[\s-]/g,''))){toast('Format WhatsApp belum sesuai');return;}
  const previous=existing?{...existing}:null,reservation=existing||{id:uid(),code:'',status:'pending',created:Date.now(),guestId:null};
@@ -464,10 +465,11 @@ function callReservationWhatsApp(id) {
 
 function openReservationDetail(id) {
  const r=state.reservations.find(x=>x.id===id);if(!r)return;
+ const cancel=r.status==='pending'?'<button class="secondary" type="button" data-app-action="cancelReservation" data-app-id="'+esc(r.id)+'">Batalkan Reservasi</button>':'';
  openSheet('<div class="sheet-head"><h2>Detail reservasi</h2><button class="close" data-app-action="closeSheet">✕</button></div>'+
  '<div class="detail-ticket"><small>KODE RESERVASI</small><strong>'+esc(r.code)+'</strong><small>'+esc(reservationDateText(r.date))+'</small></div><div class="detail-name">'+esc(r.name)+'</div>'+
  '<div class="detail-grid"><div class="detail-cell"><small>Jam reservasi</small><b>'+esc(r.time)+' WIB</b></div><div class="detail-cell"><small>Jumlah pack</small><b>'+r.pack+' pack</b></div><div class="detail-cell"><small>Status</small><b>'+reservationStatusLabel(r.status)+'</b></div><div class="detail-cell"><small>Smoking</small><b>'+esc(r.smoking)+'</b></div><div class="detail-cell detail-cell-full"><small>WhatsApp</small><b>'+esc(r.phone||'—')+'</b></div><div class="detail-cell detail-cell-full"><small>Catatan</small><b>'+esc(r.note||'—')+'</b></div></div>'+
- '<div class="detail-cell detail-cell-full"><small>Riwayat perubahan</small><div id="reservationEditHistory">Memuat riwayat...</div></div><div class="sheet-actions"><button class="primary" data-app-action="openReservationForm" data-app-id="'+esc(r.id)+'">Edit Reservasi</button><button class="secondary" data-app-action="closeSheet">Tutup</button></div>');
+ '<div class="detail-cell detail-cell-full"><small>Riwayat perubahan</small><div id="reservationEditHistory">Memuat riwayat...</div></div><div class="sheet-actions"><button class="primary" data-app-action="openReservationForm" data-app-id="'+esc(r.id)+'">Edit Reservasi</button>'+cancel+'<button class="secondary" data-app-action="closeSheet">Tutup</button></div>');
  const host=$('reservationEditHistory');
  window.GuestOpsService.loadReservationAudit(id).then(items=>{if(!host||!host.isConnected)return;host.innerHTML=items.length?items.map(x=>'<div><b>'+esc(new Date(x.at).toLocaleString('id-ID'))+'</b><p>'+esc(x.summary)+'</p></div>').join(''):'<small>Belum ada perubahan data.</small>';}).catch(error=>{console.error(error);if(host&&host.isConnected)host.textContent='Riwayat belum dapat dimuat.';});
 }
@@ -479,26 +481,28 @@ async function cancelReservation(id) {
 
   reservationSeatInFlight.add(id);
   const actionButton = typeof HTMLButtonElement !== 'undefined' && this instanceof HTMLButtonElement ? this : null;
+  const detailSheet = actionButton?.closest('#sheet');
   const restoreButton = beginGuestActionLoading(actionButton);
   const previousStatus = reservation.status;
   reservation.status = 'cancelled';
   reservation.cancelledAt = Date.now();
   try {
-    if (await save() === false) {
+    if (await save('Pembatalan reservasi gagal.') === false) {
       reservation.status = previousStatus;
       delete reservation.cancelledAt;
       renderAll();
       return false;
     }
     renderAll();
-    toast('Reservasi dibatalkan');
+    if (actionButton?.isConnected && detailSheet?.classList.contains('show')) openReservationDetail(id);
+    toast('Reservasi berhasil dibatalkan.','success');
     return true;
   } catch (error) {
     reservation.status = previousStatus;
     delete reservation.cancelledAt;
     renderAll();
     console.error(error);
-    toast('Reservasi belum berhasil dibatalkan. Coba lagi.');
+    toast('Pembatalan reservasi gagal. Coba lagi.','error');
     return false;
   } finally {
     reservationSeatInFlight.delete(id);
@@ -508,6 +512,13 @@ async function cancelReservation(id) {
 
 const reservationSeatInFlight = new Set();
 
+function checkReservationPackForSeating(reservation) {
+  if (validGuestPack(Number(reservation.pack))) return true;
+  openReservationForm(reservation.id);
+  toast('Ubah jumlah reservasi menjadi 1–'+guestPackLimit+' pack sebelum mendudukkan tamu.','error');
+  $('rPack')?.focus();
+  return false;
+}
 
 function seatReservation(id) {
   const reservation = state.reservations.find(item => item.id === id);
@@ -517,6 +528,7 @@ function seatReservation(id) {
     toast('Tamu hanya bisa didudukkan pada tanggal reservasinya');
     return;
   }
+  if (!checkReservationPackForSeating(reservation)) return;
 
   openSheet(
     '<div class="sheet-head"><h2>Dudukkan tamu</h2><button class="close" data-app-action="closeSheet">✕</button></div>' +
@@ -534,6 +546,7 @@ async function confirmSeatReservation(event, id) {
   const reservation = state.reservations.find(item => item.id === id);
   const table = $('rTable')?.value.trim();
   if (!reservation || reservation.status !== 'pending' || !table || reservationSeatInFlight.has(id)) return;
+  if (!checkReservationPackForSeating(reservation)) return;
 
   reservationSeatInFlight.add(id);
   const form = event.target;

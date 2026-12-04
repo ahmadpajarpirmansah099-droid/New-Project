@@ -2,8 +2,11 @@
     3. WAITING LIST: ADD GUEST AND QUEUE NUMBER
     ========================================================= */
 function openAdd(){sheetGuest=null;pendingGuestDraft=null;openSheet(`<div class="sheet-head"><h2>Tambah tamu</h2><button class="close" data-app-action="closeSheet">✕</button></div><form data-app-submit="saveGuest"><div class="field flt"><label class="flt-label" for="guestName">Masukkan nama tamu</label><input id="guestName" aria-label="Nama tamu" required maxlength="70" placeholder=" " autocomplete="name"></div><div class="field"><label>Jumlah pack *</label><div class="pack-control"><button type="button" data-app-action="changePack" data-app-value="-1">−</button><strong id="packValue">2</strong><button type="button" data-app-action="changePack" data-app-value="1">+</button></div><input type="hidden" id="guestPack" value="2"></div><div class="field flt"><label class="flt-label" for="guestPhone">Nomor WhatsApp (opsional)</label><input id="guestPhone" aria-label="Nomor WhatsApp (opsional)" inputmode="tel" placeholder=" "></div><div class="field"><label>Status awal</label><div class="seg" data-selected="waiting"><button type="button" class="selected" id="segWait" data-app-action="chooseInitial" data-app-value="waiting">Menunggu</button><button type="button" id="segSeated" data-app-action="chooseInitial" data-app-value="seated">Langsung duduk</button></div><input type="hidden" id="initialStatus" value="waiting"></div><div class="field"><label>Area merokok *</label><div class="seg smoking-seg" data-selected=""><button type="button" id="segSmoking" data-app-action="chooseSmoking" data-app-value="true">Smoking</button><button type="button" id="segNonSmoking" data-app-action="chooseSmoking" data-app-value="false">Non Smoking</button></div><input type="hidden" id="guestSmoking" value=""><p id="guestSmokingError" class="field-validation-message" role="alert" aria-live="assertive" hidden></p></div><div class="field flt" id="initialTableField" hidden><label class="flt-label" for="initialTableLabel">Masukkan nomor meja</label><input id="initialTableLabel" type="text" aria-label="Nomor meja" maxlength="30" autocomplete="off" placeholder=" "></div><div class="sheet-actions"><button type="button" class="secondary" data-app-action="closeSheet">Batal</button><button type="submit" class="primary">Simpan tamu</button></div></form>`)}
+const guestPackLimit = 100;
+const validGuestPack = pack => Number.isInteger(pack) && pack >= 1 && pack <= guestPackLimit;
+
 function changePack(d){
-  let v=Math.max(1,Math.min(30,Number($('guestPack').value)+d));
+  let v=Math.max(1,Math.min(guestPackLimit,Number($('guestPack').value)+d));
   $('guestPack').value=v;
   const value=$('packValue');
   value.textContent=v;
@@ -91,12 +94,17 @@ async function saveGuest(e){
       $('initialTableLabel').focus();
       return;
     }
+    const pack = Number($('guestPack').value);
+    if (!validGuestPack(pack)) {
+      toast('Jumlah pack tamu harus 1–'+guestPackLimit+'.','error');
+      return;
+    }
     const draft = pendingGuestDraft || (pendingGuestDraft = { id: uid(), day, created: now, ticket: '' });
     if (!draft.ticket) draft.ticket = await window.GuestOpsService.nextTicket(day);
     const g={
       id:draft.id,ticket:draft.ticket,day:draft.day,
       name:$('guestName').value.trim(),
-      pack:Number($('guestPack').value),
+      pack,
       phone:$('guestPhone').value.trim(),
       smoking:smokingValue === 'true',
       status,created:draft.created,
