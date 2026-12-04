@@ -611,7 +611,7 @@ test('history is inline in the main form card without separate date cards', asyn
   assert.match(source, /historyHTML\(\).*<\/section>/);
   assert.doesNotMatch(source, /\$\{form\?historyHTML\(\):''\}/);
   assert.match(historyBlock, /\.so-history-category-chip/);
-  assert.match(historyBlock, /\.so-history-transactions\s*\{[^}]*border-top:\s*1px solid var\(--ui-line\)/s);
+  assert.doesNotMatch(historyBlock, /\.so-history-transaction/);
   assert.match(historyBlock, /#page-stock-opname \.so-history-actions \.so-history-link\s*\{[^}]*background:\s*transparent;/s);
   assert.match(historyBlock, /#page-stock-opname \.so-history-actions \.so-history-link\s*\{[^}]*border:\s*0;/s);
   assert.match(historyBlock, /#page-stock-opname \.so-history-link::after/);
