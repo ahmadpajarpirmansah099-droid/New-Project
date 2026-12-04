@@ -309,7 +309,9 @@
       body: { email, password }
     });
     if (loginError || !loginData?.access_token || !loginData?.refresh_token) {
-      setMessage('Email atau password tidak sesuai, atau akun belum dapat digunakan.');
+      setMessage(loginError?.context?.status === 429
+        ? 'Terlalu banyak percobaan masuk. Tunggu beberapa menit lalu coba lagi.'
+        : 'Email atau password tidak sesuai, atau akun belum dapat digunakan.');
       setLoading(false);
       isSubmitting = false;
       return;
