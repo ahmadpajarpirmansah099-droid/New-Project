@@ -789,10 +789,6 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   font-size:19px;
 }
 
-.pack-control strong {
-  font:800 15px Manrope;
-}
-
 .seg button {
   height:43px;
   font-size:11px;
@@ -2457,14 +2453,25 @@ button.history-date {
 
 /* MICRO-INTERACTIONS: PACK COUNT + INITIAL STATUS SWITCH */
 
-.pack-control strong {
-  display:inline-block;
-  min-width:24px;
+#sheet .field .pack-control > input {
+  appearance:textfield;
+  width:64px;
+  height:32px;
+  padding:0 4px;
   text-align:center;
+  font:800 16px/1.2 var(--ui-heading-font);
+  border-radius:8px;
+  box-shadow:none;
   transform-origin:center;
 }
 
-.pack-control strong.pack-number-animate {
+.pack-control input::-webkit-inner-spin-button,
+.pack-control input::-webkit-outer-spin-button {
+  appearance:none;
+  margin:0;
+}
+
+.pack-control input.pack-number-animate {
   animation:packNumberPop .26s cubic-bezier(.2,.8,.25,1);
 }
 
@@ -2546,7 +2553,7 @@ button.history-date {
 }
 
 @media(prefers-reduced-motion:reduce) {
-  .pack-control strong.pack-number-animate {
+  .pack-control input.pack-number-animate {
     animation:none;
   }
   .seg::before {

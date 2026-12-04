@@ -94,6 +94,8 @@ test('legacy over-capacity reservation can be corrected before seating', async (
 
 test('adding and correcting a guest both accept 100 pack and reject 101', async () => {
   const t = runtime();
+  t.context.openAdd();
+  assert.match(t.markup(), /<input id="guestPack" type="number" inputmode="numeric" min="1" max="100"/);
   for (const [field, value] of Object.entries({ initialStatus: 'waiting', guestSmoking: 'false', guestName: 'Uji', guestPack: '101',
     guestPhone: '', editName: 'Uji', editPack: '101', editPhone: '', editReason: 'Koreksi jumlah' })) {
     t.fields[field] = { value, focus() {} };
@@ -102,8 +104,13 @@ test('adding and correcting a guest both accept 100 pack and reject 101', async 
   await t.context.saveGuest(event);
   assert.equal(t.writes(), 0);
   assert.match(t.notification.textContent, /1–100/);
+  t.fields.guestPack.classList = { add() {}, remove() {} };
+  t.fields.guestPack.value = '37';
+  t.context.changePack(1);
+  assert.equal(t.fields.guestPack.value, '38');
+  t.context.changePack(-1);
+  assert.equal(t.fields.guestPack.value, '37');
   t.fields.guestPack.value = '100';
-  t.fields.packValue = { classList: { add() {}, remove() {} } };
   t.context.changePack(1);
   assert.equal(Number(t.fields.guestPack.value), 100);
   await t.context.saveGuest(event);
