@@ -12670,7 +12670,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
 }
 #page-stock-opname .so-receipt-unit-control > .so-unit-dropdown { display: block; position: relative; }
 #page-stock-opname .so-receipt-unit-control > .so-unit-dropdown[open] { z-index: 30; }
-#page-stock-opname .so-receipt-reference-field:has(> .so-receipt-unit-control) > .flt-label { z-index: 31; }
+#page-stock-opname .so-receipt-reference-field:has(> .so-receipt-unit-control > .so-unit-dropdown[open]) > .flt-label { z-index: 31; }
 #page-stock-opname .so-receipt-unit-control > .so-unit-dropdown > summary {
   display: flex;
   align-items: center;
