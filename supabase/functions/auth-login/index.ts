@@ -24,8 +24,9 @@ const FAIL_LIMIT = 10;
 const FAIL_WINDOW_MS = 5 * 60 * 1000;
 const failures = new Map<string, { count: number; resetAt: number }>();
 
+// Supabase's gateway does not pass x-forwarded-for; cf-connecting-ip is set by Cloudflare and cannot be spoofed by the caller.
 function clientIp(request: Request) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "";
+  return request.headers.get("cf-connecting-ip") || request.headers.get("x-real-ip") || "";
 }
 
 function isBlocked(ip: string, now: number) {
