@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Barapp — Guest Operations</title>
-<link rel="stylesheet" href="assets/css/visual-tokens.css?v=20261120-css-bundle-p1">
-<link rel="stylesheet" href="assets/css/style.css?v=20261204-mobile-receipt-history">
+<link rel="stylesheet" href="assets/css/visual-tokens.css">
+<link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="auth-locked desktop-sidebar-collapsed">
 <section class="auth-screen" aria-labelledby="authTitle">
@@ -369,37 +369,37 @@
   <button class="drawer-item drawer-scope-item" type="button" id="drawerScopeButton" title="Ganti outlet/divisi" aria-haspopup="dialog" aria-controls="workspaceScopeDialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span>Ganti outlet/divisi</span></button>
   <button class="drawer-item" title="Pengaturan" data-page="settings" data-action="navigateFromMenu" data-action-args='["settings"]'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg><span>Pengaturan</span><svg class="drawer-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
   <button class="auth-logout-button drawer-item drawer-logout-item" id="authLogoutButton" type="button" aria-label="Keluar" title="Keluar dari akun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Keluar</span></button>
-  <div class="sidebar-mascot" aria-hidden="true"><span class="sidebar-mascot__face"><img class="sidebar-mascot__body" src="assets/images/maskot-new-project-lime-body.png?v=20261113-eyes-p1" alt=""><span class="sidebar-mascot__eyes"><span class="sidebar-mascot__eye sidebar-mascot__eye--left"></span><span class="sidebar-mascot__eye sidebar-mascot__eye--right"></span></span></span></div>
+  <div class="sidebar-mascot" aria-hidden="true"><span class="sidebar-mascot__face"><img class="sidebar-mascot__body" src="assets/images/maskot-new-project-lime-body.png" alt=""><span class="sidebar-mascot__eyes"><span class="sidebar-mascot__eye sidebar-mascot__eye--left"></span><span class="sidebar-mascot__eye sidebar-mascot__eye--right"></span></span></span></div>
   <button class="drawer-item drawer-guide-icon" type="button" data-action="navigateFromMenu" data-action-args='["user-guide"]' aria-label="Panduan Pengguna" title="Panduan Pengguna"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13"/><path d="M3 18a2 2 0 0 0 2 2h3a4 4 0 0 1 4 1 4 4 0 0 1 4-1h3a2 2 0 0 0 2-2"/></svg><span>Panduan Pengguna</span></button>
   </nav><div class="drawer-foot"><span>ADMIN WORKSPACE</span>
     <button class="drawer-mobile-guide-button" type="button" data-action="navigateFromMenu" data-action-args='["user-guide"]' aria-label="Panduan Pengguna" title="Panduan Pengguna"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13"/><path d="M3 18a2 2 0 0 0 2 2h3a4 4 0 0 1 4 1 4 4 0 0 1 4-1h3a2 2 0 0 0 2-2"/></svg></button>
   </div></aside><div class="toast" id="toast" role="status"></div>
 <script src="assets/vendor/supabase-js-2.119.2.min.js" defer></script>
-<script src="assets/js/auth.js?v=20261128-remember-dev-outlet" defer></script>
-<script src="assets/js/masterdata-store.js?v=20261116-price-save-guard-v1" defer></script>
-<script src="assets/js/masterdata-service.js?v=20261116-price-source-v1" defer></script>
-<script src="assets/js/masterdata-ui.js?v=20261123-floating-labels" defer></script>
-<script src="assets/js/wip-service.js?v=20261103-p4" defer></script>
-<script src="assets/js/wip-ui.js?v=20261125-recipe-hpp-breakdown" defer></script>
-<script src="assets/js/menu-service.js?v=20261103-p4" defer></script>
-<script src="assets/js/menu-ui.js?v=20261125-recipe-hpp-breakdown" defer></script>
-<script src="assets/js/mascot-ui.js?v=20261113-login-mascot-p2" defer></script>
-<script src="assets/js/sidebar-tooltip.js?v=1" defer></script>
-<script src="assets/js/masterdata-export.js?v=20261107-export-excel-p1" defer></script>
-<script src="assets/js/guestops-service.js?v=20261126-stale-write-guard" defer></script>
-<script src="assets/js/app.js?v=20261202-stock-opname-month" defer></script>
-<script src="assets/js/guestops-queue.js?v=20261126-older-history-on-demand" defer></script>
-<script src="assets/js/guestops-operational.js?v=20261126-mobile-visit-hours" defer></script>
-<script src="assets/js/guestops-history.js?v=20261125-dead-code-cleanup" defer></script>
-<script src="assets/js/guestops-reservations.js?v=20261123-floating-labels" defer></script>
-<script src="assets/js/guestops-detail.js?v=20261123-floating-labels" defer></script>
-<script src="assets/js/user-monitoring.js?v=20261106-user-monitoring-p1" defer></script>
+<script src="assets/js/auth.js" defer></script>
+<script src="assets/js/masterdata-store.js" defer></script>
+<script src="assets/js/masterdata-service.js" defer></script>
+<script src="assets/js/masterdata-ui.js" defer></script>
+<script src="assets/js/wip-service.js" defer></script>
+<script src="assets/js/wip-ui.js" defer></script>
+<script src="assets/js/menu-service.js" defer></script>
+<script src="assets/js/menu-ui.js" defer></script>
+<script src="assets/js/mascot-ui.js" defer></script>
+<script src="assets/js/sidebar-tooltip.js" defer></script>
+<script src="assets/js/masterdata-export.js" defer></script>
+<script src="assets/js/guestops-service.js" defer></script>
+<script src="assets/js/app.js" defer></script>
+<script src="assets/js/guestops-queue.js" defer></script>
+<script src="assets/js/guestops-operational.js" defer></script>
+<script src="assets/js/guestops-history.js" defer></script>
+<script src="assets/js/guestops-reservations.js" defer></script>
+<script src="assets/js/guestops-detail.js" defer></script>
+<script src="assets/js/user-monitoring.js" defer></script>
 
-<script src="assets/js/stock-opname-service.js?v=20261203-fast-stock-save" defer></script>
-<script src="assets/js/stock-excel.js?v=1" defer></script>
-<script src="assets/js/stock-opname-ui.js?v=20261204-mobile-receipt-history" defer></script>
-<script src="assets/js/app-startup.js?v=20261128-rail-entrance-cleanup" defer></script>
-<script src="assets/js/pwa.js?v=20261119-pwa-v1" defer></script>
+<script src="assets/js/stock-opname-service.js" defer></script>
+<script src="assets/js/stock-excel.js" defer></script>
+<script src="assets/js/stock-opname-ui.js" defer></script>
+<script src="assets/js/app-startup.js" defer></script>
+<script src="assets/js/pwa.js" defer></script>
 </body>
 </html>
 
