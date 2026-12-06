@@ -12128,7 +12128,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
 .so-layout-ledger .so-table-placeholder { color: var(--so-muted); }
 .so-layout-ledger .so-table-negative { color: var(--so-shortage); font-weight: 800; }
 .so-layout-ledger .so-table-empty { padding: 24px 12px; color: var(--so-muted); text-align: center; }
-@media (max-width: 700px) {
+@media (max-width: 899px) {
   #page-stock-opname .so-layout-table { margin: 10px 0 20px; padding: 6px; }
   .so-scroll-hint { display: block; margin: 4px 6px 8px; font-size: 13px; color: var(--so-muted); }
   .so-layout-table-scroll { max-height: 70vh; overflow: auto; scroll-padding-inline-start: min(38vw, 152px); }
@@ -12176,7 +12176,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 700px) {
+@media (max-width: 899px) {
   .so-layout-ledger thead th { padding: 5px 2px; }
   .so-layout-ledger thead th .so-table-header-pill { min-height: 36px; padding: 4px 6px; font-size: 12px; }
 }
@@ -12199,7 +12199,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
   letter-spacing: .025em;
   text-align: center;
 }
-@media (max-width: 700px) {
+@media (max-width: 899px) {
   .so-layout-ledger tbody .so-table-group th { text-align: left; }
   .so-layout-ledger tbody .so-table-group .so-table-header-pill { position: sticky; left: 6px; }
 }
@@ -12224,7 +12224,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
   background: var(--ui-surface, #fff);
   box-shadow: 0 2px 3px rgba(0, 0, 0, .06);
 }
-@media (max-width: 700px) {
+@media (max-width: 899px) {
   .so-layout-ledger { --so-sticky-header-height: 48px; }
 }
 
@@ -13191,3 +13191,15 @@ html:has(#page-stock-opname.active .so-form) { scroll-padding-bottom: calc(110px
 }
 /* The dialog lives outside #page-stock-opname, so it repeats the --so-shortage red. */
 .so-confirm-actions .so-danger { background: #9c2828; border-color: #9c2828; color: #fff; }
+
+/* Stock Opname count table: search box, and STOK FISIK pinned beside the item name on phones and tablets. */
+#soCountTable .so-count-search { margin: 0 0 10px; }
+#soCountTable .so-count-empty { margin: 0 0 10px; color: var(--so-muted); font-size: 13px; }
+@media (max-width: 899px) {
+  #soCountTable .so-count-search { margin: 10px 6px; }
+  #soCountTable .so-count-empty { margin-inline: 6px; }
+  .so-layout-ledger thead th:last-child,
+  .so-layout-ledger tbody td[data-label="STOK FISIK"] { position: sticky; right: 0; width: 104px; background: var(--ui-surface); box-shadow: -3px 0 4px rgba(0, 0, 0, .06); }
+  .so-layout-ledger tbody td[data-label="STOK FISIK"] { z-index: 2; }
+  .so-layout-ledger thead th:last-child { z-index: 9; }
+}

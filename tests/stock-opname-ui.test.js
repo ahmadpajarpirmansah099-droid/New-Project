@@ -835,6 +835,34 @@ test('Stock Opname close exposes a single physical count surface in the month ta
   assert.equal((html.match(/class="so-physical-input"/g) || []).length, 2);
 });
 
+test('searching the count table hides rows but still saves their typed counts', async () => {
+  const t = runtime();
+  await t.ui.open('close');
+  const html = t.page.innerHTML;
+  assert.match(html, /<span class="flt-label">Cari barang\.\.\.<\/span><input type="search" data-so-count-search/);
+  // Stand-ins for the rendered rows, in page order, so the filter can toggle them.
+  const rows = [...html.matchAll(/<tr( class="so-table-group")?(?: data-so-item="([^"]*)")?>/g)].filter(m => m[1] || m[2])
+    .map(m => ({ hidden: false, group: !!m[1], dataset: m[2] ? { soItem: m[2] } : {} }));
+  rows.forEach((row, i) => { row.nextElementSibling = rows[i + 1] || null; });
+  assert.deepEqual(rows.map(row => row.dataset.soItem || 'group'), ['susu', 'group', 'wip']);
+  const empty = { hidden: true }, querySelector = t.page.querySelector;
+  t.page.querySelectorAll = selector => selector === '[data-so-item]' ? rows.filter(row => !row.group) : [];
+  t.page.querySelector = selector => selector === '.so-table-group' ? rows.find(row => row.group) : selector === '[data-so-count-empty]' ? empty : querySelector(selector);
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '7');
+  t.input({ soKey: 'w:a', soProp: 'qty' }, '0');
+  t.input({ soCountSearch: '' }, 'WIP');
+  assert.deepEqual(rows.map(row => row.hidden), [true, false, false]);
+  t.input({ soCountSearch: '' }, 'susu');
+  assert.deepEqual(rows.map(row => row.hidden), [false, true, true]);
+  t.input({ soCountSearch: '' }, 'zzz');
+  assert.deepEqual(rows.map(row => row.hidden), [true, true, true]);
+  assert.equal(empty.hidden, false);
+  await t.click('submit');
+  assert.equal(t.writes.length, 1);
+  assert.equal(t.writes[0].action, 'close');
+  assert.deepEqual(t.writes[0].input.counts, { 'm:a': { qty: '7', unit: 'ML' }, 'w:a': { qty: '0', unit: 'ML' } });
+});
+
 test('Stock Awal keeps its own count ledger and conversion controls', async () => {
   const t = runtime();
   t.data.state.periods[0].status = 'opening_pending';

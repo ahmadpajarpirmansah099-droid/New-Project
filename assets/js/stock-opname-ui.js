@@ -694,14 +694,14 @@ ${transactionActions}
   const materials=all.filter(row=>row.key.startsWith('m:')).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id'));
   const wips=all.filter(row=>row.key.startsWith('w:')).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id'));
   const columns=['STOK AWAL','BARANG MASUK','BARANG KELUAR','TERPAKAI OPERASIONAL','STOK SISTEM','STOK FISIK'];
-  const opening=p?.opening||{},movements=tableMovementTotals();
+  const opening=p?.opening||{},movements=tableMovementTotals(),counting=form?.kind==='close';
   const renderRows=rows=>rows.map(row=>{
    const openingQty=Number(opening[row.key]??0)||0;
    const incomingQty=Number(movements.incoming[row.key]??0)||0;
    const outgoingQty=Number(movements.outgoing[row.key]??0)||0;
    const operationalQty=Number(movements.operational[row.key]??0)||0;
    const systemQty=openingQty+incomingQty-outgoingQty-operationalQty;
-   return '<tr><th scope="row" data-label="NAMA ITEM"><span title="'+e(row.name||'Tanpa nama')+'">'+e(row.name||'Tanpa nama')+'</span></th>'+columns.map(label=>{
+   return '<tr'+(counting?' data-so-item="'+e(String(row.name||'').toLocaleLowerCase('id-ID'))+'"':'')+'><th scope="row" data-label="NAMA ITEM"><span title="'+e(row.name||'Tanpa nama')+'">'+e(row.name||'Tanpa nama')+'</span></th>'+columns.map(label=>{
     let value=null;
     if(label==='STOK AWAL')value=openingQty;
     else if(label==='BARANG MASUK')value=incomingQty;
@@ -724,8 +724,8 @@ ${transactionActions}
   let body=renderRows(materials);
   if(wips.length)body+='<tr class="so-table-group"><th scope="rowgroup" colspan="7"><span class="so-table-header-pill">WIP</span></th></tr>'+renderRows(wips);
   if(!materials.length&&!wips.length)body='<tr><td class="so-table-empty" colspan="7">Belum ada Master Barang atau WIP aktif di divisi ini.</td></tr>';
-  const counting=form?.kind==='close';
-  return '<section class="so-layout-table" '+(counting?'id="soCountTable" tabindex="-1" ':'')+'aria-label="Tabel Stock Opname"><div class="so-table-period-label">'+e(latestPeriodLabel())+'</div><p class="so-scroll-hint">Geser tabel ke kiri untuk melihat Stok Fisik.</p><div class="so-layout-table-scroll" tabindex="0" role="region" aria-label="Kolom stok per barang"><table class="so-layout-ledger"><thead><tr><th scope="col"><span class="so-table-header-pill">NAMA ITEM</span></th>'+columns.map(label=>'<th scope="col"><span class="so-table-header-pill">'+e(label)+'</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(counting?'<a class="so-count-link" href="#soCountConfirm">Kembali ke tombol Konfirmasi</a>':'')+'</section>';
+  const search=counting&&(materials.length||wips.length)?'<label class="flt so-count-search"><span class="flt-label">Cari barang...</span><input type="search" data-so-count-search placeholder=" " autocomplete="off"></label><p class="so-count-empty" data-so-count-empty hidden>Tidak ada barang yang cocok.</p>':'';
+  return '<section class="so-layout-table" '+(counting?'id="soCountTable" tabindex="-1" ':'')+'aria-label="Tabel Stock Opname"><div class="so-table-period-label">'+e(latestPeriodLabel())+'</div>'+search+'<p class="so-scroll-hint">Geser tabel untuk melihat kolom lain.</p><div class="so-layout-table-scroll" tabindex="0" role="region" aria-label="Kolom stok per barang"><table class="so-layout-ledger"><thead><tr><th scope="col"><span class="so-table-header-pill">NAMA ITEM</span></th>'+columns.map(label=>'<th scope="col"><span class="so-table-header-pill">'+e(label)+'</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(counting?'<a class="so-count-link" href="#soCountConfirm">Kembali ke tombol Konfirmasi</a>':'')+'</section>';
  }
  const hasReceiptInvoice=line=>String(line.invoice_total??'')!=='';
  function receiptMayReprice(input){
@@ -1027,6 +1027,14 @@ ${transactionActions}
    const term=el.value.trim().toLocaleLowerCase('id-ID');let matches=0;
    for(const row of page().querySelectorAll('[data-so-menu]')){row.hidden=!row.dataset.soMenu.includes(term);if(!row.hidden)matches++;}
    page().querySelector('[data-so-sales-empty]').hidden=matches>0;return;
+  }
+  // Filtering only toggles row.hidden; typed counts live in form.counts, so hidden rows are still saved.
+  if(el.dataset.soCountSearch!==undefined&&form.kind==='close'){
+   const term=el.value.trim().toLocaleLowerCase('id-ID');let matches=0;
+   for(const row of page().querySelectorAll('[data-so-item]')){row.hidden=!row.dataset.soItem.includes(term);if(!row.hidden)matches++;}
+   const group=page().querySelector('.so-table-group');
+   if(group){let next=group.nextElementSibling;while(next?.hidden)next=next.nextElementSibling;group.hidden=!next;}
+   page().querySelector('[data-so-count-empty]').hidden=matches>0;return;
   }
   if(el.dataset.soExpenseSearch!==undefined&&form.kind==='expense'){
    expenseQuery=el.value;const results=el.parentElement?.querySelector('[data-so-expense-results]');
