@@ -13117,3 +13117,77 @@ body.dashboard-entrance #page-dashboard .dashboard-entrance-card {
   body.dashboard-entrance #page-dashboard .dashboard-entrance-card,
   body.dashboard-entrance.desktop-sidebar-collapsed .drawer-nav > .dashboard-entrance-rail-item { animation: none; }
 }
+
+/* STOCK OPNAME — the quick "+" steps aside while a form or confirmation is open (it covered Simpan/Konfirmasi).
+   app.js sets display inline on #fab, so hiding it needs !important. */
+body:has(#page-stock-opname.active .so-form, .so-confirm-dialog[open]) #fab { display: none !important; }
+
+/* STOCK OPNAME — every form keeps one save bar pinned to the bottom of the screen. */
+/* pageIn ends on a lasting translateY(0), which would pin the fixed bar to the form instead of the screen. */
+@keyframes so-fade-in { from { opacity: 0; } }
+#page-stock-opname.page,
+#page-stock-opname .so-form { animation-name: so-fade-in; animation-fill-mode: backwards; }
+#page-stock-opname .so-form-footer {
+  position: fixed;
+  z-index: 14;
+  right: max(20px, calc((100vw - 520px) / 2 + 20px));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: max(20px, calc((100vw - 520px) / 2 + 20px));
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-overlay);
+}
+#page-stock-opname .so-form-footer .so-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+}
+#page-stock-opname .so-form-footer .so-actions > button { width: 100%; min-width: 0; min-height: 48px; margin: 0; }
+html:has(#page-stock-opname.active .so-form) { scroll-padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+/* The bar never scrolls away, so the jump link back to Konfirmasi under the count table is redundant. */
+#page-stock-opname .so-layout-table .so-count-link { display: none; }
+@media (min-width: 900px) {
+  #page-stock-opname .so-form-footer {
+    right: 32px;
+    bottom: 24px;
+    left: auto;
+    width: max-content;
+    max-width: min(560px, calc(100vw - var(--desktop-rail-width, 76px) - 64px));
+  }
+  #page-stock-opname .so-form-footer .so-actions { grid-template-columns: repeat(2, minmax(150px, auto)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-stock-opname.page,
+  #page-stock-opname .so-form { animation: none; }
+}
+
+/* STOCK OPNAME — reopening a closed count is rare and holds the next month:
+   a quiet text link under the main action, confirmed with a red button. */
+#page-stock-opname .so-overview .so-actions > button[data-so-action="reopen"] {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 44px;
+  margin-inline: auto;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--so-muted);
+  font: 700 13px/1.35 var(--ui-font);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#page-stock-opname .so-overview .so-actions > button[data-so-action="reopen"]:hover:not(:disabled) {
+  color: var(--so-ink);
+  background: none;
+  box-shadow: none;
+  outline: 0;
+  transform: none;
+}
+/* The dialog lives outside #page-stock-opname, so it repeats the --so-shortage red. */
+.so-confirm-actions .so-danger { background: #9c2828; border-color: #9c2828; color: #fff; }

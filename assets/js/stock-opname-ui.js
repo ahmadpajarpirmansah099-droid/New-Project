@@ -157,7 +157,7 @@
   if(form.end!==countDate){form.end=countDate;recovered=true;}
   return recovered;
  }
- function confirmStock(message,title='Konfirmasi Stock Opname',acceptLabel='Lanjutkan',operation){
+ function confirmStock(message,title='Konfirmasi Stock Opname',acceptLabel='Lanjutkan',operation,danger=false){
   activeConfirm?.(false);
   return new Promise((resolve,reject)=>{
    const previous=document.activeElement,dialog=document.createElement('dialog');
@@ -170,6 +170,7 @@
    const accept=dialog.querySelector('[data-so-accept]'),decline=dialog.querySelector('[data-so-decline]');
    const status=dialog.querySelector('.so-confirm-progress');
    accept.textContent=acceptLabel;
+   if(danger)accept.className='so-danger';
    let finished=false,pending=false;
    const close=()=>{
     if(finished)return false;
@@ -647,12 +648,13 @@
   const hasNext=!!p&&ps.some(x=>monthOf(x)>monthOf(p));
   const pendingCorrection=previousCorrection(p);
   let controls='';
+  const reopenButton=target=>target?button('Buka Kembali Opname '+monthLabel(target),'reopen'):'';
   if(!p)controls=button('Isi Stock Awal','open','data-so-kind="initial"',true);
   else if(p.status==='opening_pending')controls=button('Isi Ulang Stock Awal','open','data-so-kind="initial"',true);
-  else if(p.status==='closed')controls=(hasNext?'':button('Jadikan Stock Awal Berikutnya','activate','',true))+button('Buka Kembali Opname','reopen');
+  else if(p.status==='closed')controls=(hasNext?'':button('Jadikan Stock Awal Berikutnya','activate','',true))+reopenButton(p);
   else if(pendingCorrection)controls=button('Lanjutkan Koreksi '+monthLabel(pendingCorrection),'month-prev','',true);
   else if(p.status==='held')controls=button('Konfirmasi Stock Awal Hasil Koreksi','reactivate','',true);
-  else controls=button('Isi Stock Opname','open','data-so-kind="close"',true)+(p.status==='reopened'&&ps.length===1?button('Isi Ulang Stock Awal','reset-opening'):'')+(p.status==='active'&&ps.some(x=>x.status==='closed'&&monthOf(x)<monthOf(p))?button('Buka Opname Terakhir','reopen'):'');
+  else controls=button('Isi Stock Opname','open','data-so-kind="close"',true)+(p.status==='reopened'&&ps.length===1?button('Isi Ulang Stock Awal','reset-opening'):'')+(p.status==='active'?reopenButton(ps.findLast(x=>x.status==='closed'&&monthOf(x)<monthOf(p))):'');
   const monthNav=p?`<div class="so-month-nav">${button('‹','month-prev','aria-label="Bulan sebelumnya" '+(monthIndex<=0?'disabled':''))}<span class="so-month-name">${e(monthLabel(p))}</span>${button('›','month-next','aria-label="Bulan berikutnya" '+(monthIndex>=ps.length-1?'disabled':''))}</div>`:'';
   const status=p?(p.status==='closed'&&hasNext?'Selesai':periodStatus[p.status]||p.status):'Isi Stock Awal untuk memulai';
   const canTransact=!!p&&['active','reopened'].includes(p.status);
@@ -974,9 +976,10 @@ ${transactionActions}
    if(['activate','reactivate','reopen'].includes(name)){
     const p=period();
     const correction=name==='reopen'?(p?.status==='closed'?p:periods().findLast(previous=>previous.status==='closed'&&monthOf(previous)<monthOf(p))):null;
-    const message=name==='reopen'?'Buka kembali opname terakhir? Periode berikutnya ditahan sampai koreksi dikonfirmasi.':'Konfirmasi stok fisik sebagai Stock Awal periode berikutnya?';
-    if(!await confirmStock(message+(correction&&form?.touched?' Isian form yang belum disimpan akan hilang.':''),name==='reopen'?'Buka kembali opname?':'Aktifkan Stock Awal?',name==='reopen'?'Buka kembali':'Aktifkan',
-     ()=>service.write(name,correction?{month:monthStart(correction)}:{},crypto.randomUUID())))return;
+    const reopenMonth=correction?monthLabel(correction):'terakhir',heldMonth=correction&&periods().find(next=>monthOf(next)>monthOf(correction));
+    const message=name==='reopen'?'Opname '+reopenMonth+' akan dibuka lagi untuk dikoreksi.'+(heldMonth?' '+monthLabel(heldMonth)+' ditahan sampai hasil koreksi dikonfirmasi.':''):'Konfirmasi stok fisik sebagai Stock Awal periode berikutnya?';
+    if(!await confirmStock(message+(correction&&form?.touched?' Isian form yang belum disimpan akan hilang.':''),name==='reopen'?'Buka kembali opname '+reopenMonth+'?':'Aktifkan Stock Awal?',name==='reopen'?'Buka kembali':'Aktifkan',
+     ()=>service.write(name,correction?{month:monthStart(correction)}:{},crypto.randomUUID()),name==='reopen'))return;
     if(name==='reopen'&&correction){selectedMonth=monthOf(correction);form=null;historyKind='close';historyLimit=1;}
     else if(name==='activate')selectedMonth=null;
     notify(name==='reopen'?'Opname dibuka kembali. Koreksi transaksi atau stok fisik, lalu selesaikan ulang.':name==='reactivate'?'Koreksi selesai. Periode Stock Awal berikutnya aktif kembali.':'Stock Awal dikonfirmasi. Transaksi sekarang bisa disimpan.');
