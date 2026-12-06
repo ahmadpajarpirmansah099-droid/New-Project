@@ -6,7 +6,7 @@
  const money=v=>'Rp'+Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:0});
  const jakartaDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'});
  const today=()=>jakartaDate.format(new Date());
- const labels={initial:'Stock Awal',receipt:'Barang Masuk',expense:'Pengeluaran',production:'Produksi WIP',sales:'Sales',close:'Stock Opname',move_in:'Move Masuk',adjustment:'Penyesuaian Move',adjustment_in:'Penyesuaian Move Masuk'};
+ const labels={initial:'Stock Awal',receipt:'Barang Masuk',expense:'Barang Keluar',production:'Produksi WIP',sales:'Sales',close:'Stock Opname',move_in:'Move Masuk',adjustment:'Penyesuaian Move',adjustment_in:'Penyesuaian Move Masuk'};
  const expenseCategories=['Kalibrasi','RnD','QC','Suplies','Move','Waste','Lainnya'];
  const periodStatus={active:'Berjalan',reopened:'Koreksi opname',opening_pending:'Stock Awal perlu diisi ulang',closed:'Menunggu konfirmasi Stock Awal',held:'Ditahan'};
  const stockRefreshFailed='Perubahan sudah tersimpan. Data stok terbaru gagal dimuat. Tekan Muat Ulang.';
@@ -337,7 +337,7 @@
   if(receipt)return receiptFormHTML(rows,dateButton);
   const dates=k==='close'?'':(k==='sales'?'<label class="flt flt--static"><span class="flt-label">Dari tanggal</span>'+dateButton('start','Pilih tanggal awal')+'</label>':'')+'<label class="flt flt--static"><span class="flt-label">'+(k==='sales'?'Sampai tanggal':'Tanggal')+'</span>'+dateButton('end','Pilih tanggal')+'</label>';
   let extra='';
-  if(k==='expense')extra='<div class="so-category-field"><span>Kategori</span><details class="so-category-dropdown"><summary aria-label="Kategori pengeluaran"><span>'+e(form.category)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-category-options">'+expenseCategories.map(x=>'<button type="button" data-so-action="expense-category" data-so-value="'+e(x)+'" aria-pressed="'+(x===form.category)+'">'+e(x)+'</button>').join('')+'</div></details></div>';
+  if(k==='expense')extra='<div class="so-category-field"><span>Kategori</span><details class="so-category-dropdown"><summary aria-label="Kategori barang keluar"><span>'+e(form.category)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-category-options">'+expenseCategories.map(x=>'<button type="button" data-so-action="expense-category" data-so-value="'+e(x)+'" aria-pressed="'+(x===form.category)+'">'+e(x)+'</button>').join('')+'</div></details></div>';
   if(form.category==='Move'&&k==='expense')extra+='<label class="flt flt--static"><span class="flt-label">Tujuan</span>'+pickerButton((get().targets||[]).find(x=>x.id===form.target)?.name||'Pilih tujuan aktif','data-so-field="target" data-so-title="Pilih tujuan outlet/divisi"',[{value:'',label:'Pilih tujuan aktif'},...(get().targets||[]).map(x=>({value:x.id,label:x.name}))])+'</label>';
   const noTarget=k==='expense'&&form.category==='Move'&&!(get().targets||[]).length;
   const excelActions=['sales','close'].includes(k)?'<div class="so-actions">'+button('Unduh Template Kosong','excel-form')+'<label class="so-excel-import">Impor Excel<input type="file" accept=".xlsx" data-so-excel-import hidden></label></div>':'';
@@ -661,7 +661,7 @@
   const transactionActions=canTransact?`<section class="so-panel so-transaction-actions" aria-label="Transaksi stok">
    <div class="so-actions">
     ${transactionButton('Barang Masuk','receipt')}
-    ${transactionButton('Pengeluaran','expense')}
+    ${transactionButton('Barang Keluar','expense')}
     ${transactionButton('Produksi WIP','production')}
     ${transactionButton('Sales','sales')}
    </div>

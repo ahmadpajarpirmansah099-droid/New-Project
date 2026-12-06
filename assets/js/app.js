@@ -158,7 +158,7 @@ function setWorkspaceHeader(page) {
     };
     name.textContent = pageTitles[page] || 'MASTER BARANG';
     const context = window.AppAuth?.getContext();
-    meta.textContent = context?.isGlobalDeveloper ? (context.workspaceName || 'OUTLET') + ' · ' + (context.activeDivisionName || '') : 'MASTER DATA WORKSPACE';
+    meta.textContent = context?.isGlobalDeveloper ? (context.workspaceName || 'OUTLET') + ' · ' + (context.activeDivisionName || '') : page === 'stock-opname' ? 'CATATAN STOK BULANAN' : 'MASTER DATA WORKSPACE';
     return;
   }
 
