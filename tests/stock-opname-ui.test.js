@@ -189,7 +189,7 @@ test('active Stock Opname dashboard places period and transaction cards in one r
   };
   const labelByKind = {
     receipt: 'Barang Masuk',
-    expense: 'Pengeluaran',
+    expense: 'Barang Keluar',
     production: 'Produksi WIP',
     sales: 'Sales'
   };
@@ -476,7 +476,7 @@ test('transaction dates and unit selections remain available outside the Stock O
   assert.doesNotMatch(t.page.innerHTML, /type="date"/);
   assert.match(t.page.innerHTML, /<details class="so-unit-dropdown"/);
   await t.ui.open('expense');
-  assert.match(t.page.innerHTML, /aria-label="Kategori pengeluaran"/);
+  assert.match(t.page.innerHTML, /aria-label="Kategori barang keluar"/);
   assert.match(t.page.innerHTML, /data-so-action="expense-category"/);
 });
 
@@ -1193,7 +1193,7 @@ test('Stock Opname notifies when Excel is ready, imported, rejected, and saved',
 test('Stock Opname confirms saves for each transaction form', async () => {
   const cases = [
     ['receipt', 'm:a', 'Barang Masuk'],
-    ['expense', 'm:a', 'Pengeluaran'],
+    ['expense', 'm:a', 'Barang Keluar'],
     ['production', 'w:a', 'Produksi WIP'],
     ['sales', 's:a', 'Sales']
   ];
@@ -1239,7 +1239,7 @@ test('save confirms before the new stock view arrives and reload can recover a f
   await t.click('submit');
   assert.equal(t.dialog().open,false);
   assert.equal(t.activeForm(),undefined);
-  assert.equal(t.toasts.at(-1),'Pengeluaran berhasil disimpan.');
+  assert.equal(t.toasts.at(-1),'Barang Keluar berhasil disimpan.');
   assert.equal(reads,1);
   assert.match(t.page.innerHTML,/Memuat data stok terbaru/);
   assert.doesNotMatch(t.page.innerHTML,/so-layout-ledger/);
@@ -1436,14 +1436,14 @@ test('feature history stays isolated when switching forms', async () => {
   await t.ui.open('sales');
   t.input({soKey:'s:a',soProp:'qty'},'12');
   assert.match(t.page.innerHTML,/Riwayat Sales/);
-  assert.doesNotMatch(t.page.innerHTML,/Riwayat Pengeluaran|Riwayat Produksi WIP/);
+  assert.doesNotMatch(t.page.innerHTML,/Riwayat Barang Keluar|Riwayat Produksi WIP/);
   await t.ui.open('expense');
-  assert.match(t.page.innerHTML,/Riwayat Pengeluaran/);
+  assert.match(t.page.innerHTML,/Riwayat Barang Keluar/);
   assert.doesNotMatch(t.page.innerHTML,/Riwayat Sales|Riwayat Produksi WIP/);
   assert.equal(t.activeForm().counts['s:a'],undefined);
   await t.ui.open('production');
   assert.match(t.page.innerHTML,/Riwayat Produksi WIP/);
-  assert.doesNotMatch(t.page.innerHTML,/Riwayat Sales|Riwayat Pengeluaran/);
+  assert.doesNotMatch(t.page.innerHTML,/Riwayat Sales|Riwayat Barang Keluar/);
   await t.click('history-more');
   assert.match(t.page.innerHTML,/Riwayat Produksi WIP/);
   assert.equal(t.writes.length,0);
@@ -1465,7 +1465,7 @@ test('Pengeluaran search results become visible while typing and redundant notic
 test('Pengeluaran searches and selects materials and WIP one by one', async () => {
  const t=runtime(); await t.ui.open('expense');
  assert.match(t.page.innerHTML,/Cari barang atau WIP/);
- assert.doesNotMatch(t.page.innerHTML,/aria-label="Pengeluaran (?:Susu|WIP)"/);
+ assert.doesNotMatch(t.page.innerHTML,/aria-label="Barang Keluar (?:Susu|WIP)"/);
  t.input({soExpenseSearch:''},'su'); assert.match(t.searchResults.innerHTML,/data-so-item-key="m:a"/);
  await t.click('expense-add',{soItemKey:'m:a'}); t.input({soKey:'m:a',soProp:'qty'},'5');
  t.input({soExpenseSearch:''},'wip'); assert.match(t.searchResults.innerHTML,/data-so-item-key="w:a"/);
@@ -1482,8 +1482,8 @@ test('editing Pengeluaran loads recorded material and WIP lines', async () => {
   t.data.state.documents.push({id:'expense',type:'expense',start:'2026-11-01',end:'2026-11-01',
     lines:[{key:'m:a',qty:'7',unit:'ML'},{key:'w:a',qty:'0',unit:'ML'}]});
   await t.click('edit',{soId:'expense'});
-  assert.match(t.page.innerHTML,/aria-label="Pengeluaran Susu" value="7"/);
-  assert.match(t.page.innerHTML,/aria-label="Pengeluaran WIP" value="0"/);
+  assert.match(t.page.innerHTML,/aria-label="Barang Keluar Susu" value="7"/);
+  assert.match(t.page.innerHTML,/aria-label="Barang Keluar WIP" value="0"/);
   await t.click('submit');
   assert.equal(t.writes[0].input.lines[0].qty,'7');
   assert.equal(t.writes[0].input.end,'2026-11-01');
@@ -1563,7 +1563,7 @@ test('expense selection updates form sections without replacing page or form', a
  const t=runtime(); t.data.catalog[0].units.push({unit:'Botol',factor:1000});
  await t.ui.open('expense'); t.enableExpenseParts(); const before=t.pageRenders();
  await t.click('expense-add',{soItemKey:'m:a'});
- assert.equal(t.pageRenders(),before); assert.match(t.parts.rows.innerHTML,/Pengeluaran Susu/);
+ assert.equal(t.pageRenders(),before); assert.match(t.parts.rows.innerHTML,/Barang Keluar Susu/);
  t.input({soKey:'m:a',soProp:'qty'},'4');
  await t.click('expense-category',{soValue:'Move'});
  assert.equal(t.pageRenders(),before); assert.match(t.parts.toolbar.innerHTML,/Belum ada outlet/);

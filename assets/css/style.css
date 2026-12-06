@@ -13203,3 +13203,30 @@ html:has(#page-stock-opname.active .so-form) { scroll-padding-bottom: calc(110px
   .so-layout-ledger tbody td[data-label="STOK FISIK"] { z-index: 2; }
   .so-layout-ledger thead th:last-child { z-index: 9; }
 }
+
+/* Stock Opname text floor: nothing in the page, its forms or its pickers below 12px.
+   Each selector repeats the earlier rule it lifts, so it wins by coming later at equal specificity. */
+.so-layout-ledger thead th .so-table-header-pill,
+.so-layout-ledger tbody .so-table-group .so-table-header-pill,
+.so-layout-ledger td small,
+.so-ledger small,
+.so-calendar-grid > span,
+.so-result-bottom,
+.so-sales-ingredients > span,
+.so-receipt-ledger td[data-so-label]::before,
+.so-receipt-reference-form .so-history-panel .so-empty,
+.so-history-date > details > summary small,
+.so-history-entry small,
+.so-history-tag,
+.so-history-compact-meta, .so-history-compact-cue,
+.so-date-material-row small,
+.so-history .so-date-material-row small,
+.so-history .so-date-material-category h4.so-history-category-chip,
+#page-stock-opname .so-receipt-remove,
+#page-stock-opname .so-receipt-search-results button,
+#page-stock-opname :is(.so-receipt-extra-head button, [data-so-action="expense-remove"]),
+#page-stock-opname .so-receipt-unit-control > .so-unit-dropdown .so-unit-options button,
+#page-stock-opname .so-item-history .so-history-more button,
+#page-stock-opname .flt:is(:focus-within, .flt--static, :has(> input:not(:placeholder-shown)), :has(> textarea:not(:placeholder-shown))) > .flt-label,
+#page-stock-opname .so-receipt-reference-form .flt > .flt-label,
+#page-stock-opname .so-receipt-reference-form .flt:is(:focus-within, .flt--static, :has(> input:not(:placeholder-shown))) > .flt-label { font-size: 12px; }
