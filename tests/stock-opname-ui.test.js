@@ -71,9 +71,11 @@ function runtime(requestId='request') {
         const progress = { innerHTML: '', focus() {} };
         lastDialog = {
           buttons, progress, open: false,
+          choices: { addEventListener(type, fn) { this[type] = fn; } },
+          choose(value) { return this.choices.click({ target: { closest: () => ({ dataset: { choiceValue: value } }) } }); },
           setAttribute() {}, close() { this.open = false; }, remove() {}, showModal() { this.open = true; },
           addEventListener(name, listener) { this[name] = listener; },
-          querySelector(key) { return key === '#soConfirmMessage' ? message : key === '.so-confirm-progress' ? progress : buttons[key] || {}; }
+          querySelector(key) { return key === '#soConfirmMessage' ? message : key === '.so-confirm-progress' ? progress : key === '.so-choice-list' ? this.choices : buttons[key] || { addEventListener() {} }; }
         };
         return lastDialog;
       }
@@ -134,6 +136,12 @@ function runtime(requestId='request') {
     async click(name, dataset = {}) {
       handlers.click({ target: { closest: () => ({ dataset: { soAction: name, ...dataset } }) }, preventDefault() {} });
       await new Promise(resolve => setImmediate(resolve));
+    },
+    // Opens a house list picker (pickerButton) and taps one option, like a person would.
+    async pick(dataset, value) {
+      await this.click('pick-choice', { soTitle: 'Pilih', ...dataset });
+      await lastDialog.choose(value);
+      await new Promise(resolve => setImmediate(resolve));
     }
   };
 }
@@ -175,7 +183,7 @@ test('active Stock Opname dashboard places period and transaction cards in one r
   assert.match(row, /class="so-overview"/);
   assert.match(html, /data-so-action="refresh"/);
   assert.doesNotMatch(html, /data-sd="open">Dashboard<\/button>/);
-  assert.doesNotMatch(row, /Berjalan/);
+  assert.match(row, /<strong class="so-period-status">Berjalan<\/strong>/);
   assert.match(row, /class="so-month-nav"/);
   assert.match(row, /class="so-month-name">November 2026<\/span>/);
   assert.match(row, /data-so-action="month-prev"/);
@@ -477,7 +485,7 @@ test('transaction dates and unit selections remain available outside the Stock O
   assert.match(t.page.innerHTML, /<details class="so-unit-dropdown"/);
   await t.ui.open('expense');
   assert.match(t.page.innerHTML, /aria-label="Kategori barang keluar"/);
-  assert.match(t.page.innerHTML, /data-so-action="expense-category"/);
+  assert.match(t.page.innerHTML, /data-so-action="pick-choice" data-so-field="category"/);
 });
 
 test('opname results show two compact rows and keep full movements expandable', async () => {
@@ -1220,7 +1228,7 @@ test('Stock Opname confirms saves for each transaction form', async () => {
 
   const move = runtime();
   await move.ui.open('expense');
-  await move.click('expense-category', { soValue: 'Move' });
+  await move.pick({ soField: 'category' }, 'Move');
   await move.click('expense-add', { soItemKey: 'm:a' });
   move.input({ soField: 'target' }, 'destination');
   move.input({ soKey: 'm:a', soProp: 'qty' }, '2');
@@ -1525,7 +1533,7 @@ test('removing an expense item clears only its form values and Move mapping', as
 test('Move keeps selected item, destination and mapping when submitting', async () => {
  const t=runtime(); t.data.targets=[{id:'destination',name:'Outlet'}];
  await t.ui.open('expense');
- await t.click('expense-category',{soValue:'Move'});
+ await t.pick({soField:'category'},'Move');
  await t.click('expense-add',{soItemKey:'m:a'});
  t.input({soField:'target'},'destination');
  t.input({soKey:'m:a',soProp:'qty'},'5');
@@ -1537,23 +1545,30 @@ test('Move keeps selected item, destination and mapping when submitting', async 
   assert.ok(t.confirmations.some(msg=>msg.includes('ke Outlet')&&msg.includes('Susu: 5 ML')));
 });
 
-test('expense category uses in-page options and selection preserves selected items', async () => {
+test('expense category opens the house list picker and still saves the same category value', async () => {
  const t=runtime(); await t.ui.open('expense');
- assert.match(t.page.innerHTML, /class="so-category-dropdown"/);
- assert.match(t.page.innerHTML, /data-so-action="expense-category" data-so-value="Waste" aria-pressed="true"/);
- assert.doesNotMatch(t.page.innerHTML, /data-so-field="category" data-so-title="Pilih kategori"/);
+ assert.doesNotMatch(t.page.innerHTML, /so-category-dropdown|data-so-action="expense-category"/);
+ const trigger=t.page.innerHTML.match(/<button[^>]*data-so-field="category"[^>]*>/)[0];
+ assert.match(trigger, /data-so-action="pick-choice"/);
+ assert.match(trigger, /aria-label="Kategori barang keluar"/);
+ const options=JSON.parse(trigger.match(/data-so-options="([^"]*)"/)[1].replaceAll('&quot;','"'));
+ assert.deepEqual(options.map(o=>o.value),['Kalibrasi','RnD','QC','Suplies','Move','Waste','Lainnya']);
  await t.click('expense-add',{soItemKey:'m:a'}); t.input({soKey:'m:a',soProp:'qty'},'5');
- await t.click('expense-category',{soValue:'Kalibrasi'});
+ await t.click('pick-choice',{soField:'category',soTitle:'Pilih kategori',soOptions:JSON.stringify(options)});
+ assert.match(t.dialog().innerHTML, /data-choice-value="Waste" class="is-selected"/);
+ await t.dialog().choose('Kalibrasi');
  assert.equal(t.activeForm().category,'Kalibrasi');
  assert.equal(t.activeForm().counts['m:a'].qty,'5');
- assert.match(t.page.innerHTML, /data-so-value="Kalibrasi" aria-pressed="true"/);
+ assert.match(t.page.innerHTML, /data-so-field="category"[^>]*><span>Kalibrasi<\/span>/);
+ await t.pick({soField:'category'},'Bukan kategori');
+ assert.equal(t.activeForm().category,'Kalibrasi');
  await t.click('submit'); assert.equal(t.writes[0].input.category,'Kalibrasi');
 });
 
 test('selecting Move via in-page category retains safeguards', async () => {
  const t=runtime(); await t.ui.open('expense');
  await t.click('expense-add',{soItemKey:'m:a'}); t.input({soKey:'m:a',soProp:'qty'},'5');
- await t.click('expense-category',{soValue:'Move'});
+ await t.pick({soField:'category'},'Move');
  assert.match(t.page.innerHTML,/Belum ada outlet\/divisi tujuan yang aktif/);
  await t.click('submit'); assert.equal(t.writes.length,0);
  assert.equal(t.activeForm().counts['m:a'].qty,'5');
@@ -1565,7 +1580,7 @@ test('expense selection updates form sections without replacing page or form', a
  await t.click('expense-add',{soItemKey:'m:a'});
  assert.equal(t.pageRenders(),before); assert.match(t.parts.rows.innerHTML,/Barang Keluar Susu/);
  t.input({soKey:'m:a',soProp:'qty'},'4');
- await t.click('expense-category',{soValue:'Move'});
+ await t.pick({soField:'category'},'Move');
  assert.equal(t.pageRenders(),before); assert.match(t.parts.toolbar.innerHTML,/Belum ada outlet/);
  await t.click('unit-option',{soKey:'m:a',soValue:'Botol'});
  assert.equal(t.pageRenders(),before);

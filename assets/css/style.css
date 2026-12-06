@@ -12090,18 +12090,6 @@ button, input, select, textarea { font-family: var(--ui-font); }
 #page-stock-opname .so-excel-import input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
 #page-stock-opname .so-excel-import:focus-within { outline: 2px solid var(--ui-lime-strong); outline-offset: 2px; }
 
-/* Category menu is positioned beside its trigger on all screen sizes. */
-.so-category-field { display: grid; gap: 6px; min-width: 0; color: var(--so-muted); font-size: 12px; font-weight: 700; }
-.so-category-dropdown { position: relative; min-width: 0; }
-.so-category-dropdown[open] { z-index: 33; }
-.so-category-dropdown > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--so-line); border-radius: var(--ui-radius-control); background: var(--ui-surface); color: var(--so-ink); box-shadow: var(--ui-shadow-control); font: 700 13px/1.35 var(--ui-font); cursor: pointer; list-style: none; }
-.so-category-dropdown > summary::-webkit-details-marker { display: none; }
-.so-category-dropdown > summary:focus-visible { outline: 2px solid var(--ui-lime-strong); outline-offset: 2px; }
-.so-category-options { position: absolute; top: calc(100% + 4px); left: 0; z-index: 26; width: 100%; max-height: 220px; overflow-y: auto; box-sizing: border-box; padding: 5px; border: 1px solid var(--so-line); border-radius: 12px; background: var(--ui-surface); box-shadow: var(--ui-shadow-card); }
-#page-stock-opname .so-category-options button { display: flex; justify-content: flex-start; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; box-shadow: none; text-align: left; }
-#page-stock-opname .so-category-options button[aria-pressed="true"] { background: var(--ui-lime); }
-#page-stock-opname .so-category-options button:hover { background: var(--ui-lime-soft); }
-
 /* Stock Opname master-item table: initial layout shell. */
 #page-stock-opname .so-layout-table {
   display: block;
@@ -13056,7 +13044,7 @@ html {
     margin: 0;
     padding: var(--so-expense-gap) 0 0;
   }
-  [data-so-expense-toolbar] .so-toolbar > :is(.flt, .so-category-field) {
+  [data-so-expense-toolbar] .so-toolbar > .flt {
     grid-template-rows: auto 1fr;
     gap: 4px;
     line-height: 1.4;
@@ -13069,12 +13057,10 @@ html {
     font: inherit;
   }
   [data-so-expense-toolbar] .so-toolbar > label:has(> [data-so-field="target"]) { grid-column: 1 / -1; }
-  #page-stock-opname [data-so-expense-toolbar] .so-picker-trigger,
-  [data-so-expense-toolbar] .so-category-dropdown > summary {
+  #page-stock-opname [data-so-expense-toolbar] .so-picker-trigger {
     min-height: 48px;
     padding-inline: 10px;
   }
-  [data-so-expense-toolbar] .so-category-dropdown > summary { height: 100%; }
   #page-stock-opname [data-so-expense-toolbar] + .so-receipt-search,
   [data-so-expense-rows]:not(:empty) { margin-top: var(--so-expense-gap); }
   .so-form:has(> [data-so-expense-toolbar]) > .so-form-footer {
@@ -13230,3 +13216,25 @@ html:has(#page-stock-opname.active .so-form) { scroll-padding-bottom: calc(110px
 #page-stock-opname .flt:is(:focus-within, .flt--static, :has(> input:not(:placeholder-shown)), :has(> textarea:not(:placeholder-shown))) > .flt-label,
 #page-stock-opname .so-receipt-reference-form .flt > .flt-label,
 #page-stock-opname .so-receipt-reference-form .flt:is(:focus-within, .flt--static, :has(> input:not(:placeholder-shown))) > .flt-label { font-size: 12px; }
+
+/* Stock Opname page message (e.g. Stock Awal already filled): a boxed notice so it is not missed. Errors share this slot, so it stays neutral. */
+#page-stock-opname > .so-notice[role="alert"] { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--ui-line); border-left: 4px solid var(--ui-olive); border-radius: var(--ui-radius-control); background: var(--ui-surface); box-shadow: var(--ui-shadow-control); color: var(--ui-ink); font: 600 14px/1.45 var(--ui-font); }
+
+/* Month status as a chip under the month name: lime while running, grey when done, amber outline when it needs attention. */
+#page-stock-opname .so-period-copy .so-period-status { justify-self: center; padding: 4px 12px; border-radius: 999px; background: var(--ui-surface-soft); color: var(--ui-ink); font: 700 13px/1.35 var(--ui-font); }
+#page-stock-opname [data-so-period-status="active"] .so-period-status { background: var(--ui-lime-soft); color: var(--ui-olive); }
+#page-stock-opname :is([data-so-period-status="reopened"], [data-so-period-status="opening_pending"], [data-so-period-status="held"]) .so-period-status { background: var(--ui-surface); color: #765315; box-shadow: inset 0 0 0 1px currentColor; }
+
+/* Laptop: keep a row's name close to its input, and show which row the pointer or cursor is on. */
+@media (min-width: 900px) {
+  #soCountTable { max-width: 960px; } /* only while counting; the read-only table on the main page stays full width */
+  #page-stock-opname .so-form:has([data-so-sales-search]) :is([data-so-sales-search], .so-ledger) { max-width: 720px; }
+  .so-layout-ledger tbody tr:not(.so-table-group):is(:hover, :focus-within) > * { background: var(--ui-lime-soft); }
+  .so-ledger tbody tr:hover { background: var(--ui-lime-soft); } /* focus-within is already lit by the base .so-ledger rule */
+}
+
+/* Phone: list pickers (category, destination, unit) open as a sheet from the bottom with every option in view. */
+@media (max-width: 600px) {
+  .so-picker-dialog:has(.so-choice-list) { width: 100%; max-height: calc(100dvh - 48px); margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--ui-radius-dialog) var(--ui-radius-dialog) 0 0; }
+  .so-picker-dialog:has(.so-choice-list) .so-picker-content { max-height: calc(100dvh - 130px); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
