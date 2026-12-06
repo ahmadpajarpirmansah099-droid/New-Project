@@ -236,8 +236,9 @@
   const content='<div class="so-choice-list">'+options.map(o=>'<button type="button" data-choice-value="'+e(o.value)+'" class="'+(o.value===current?'is-selected':'')+'"><span>'+e(o.label)+'</span><span class="so-choice-check">'+(o.value===current?'✓':'')+'</span></button>').join('')+'</div>';
   const d=pickerDialog(el.dataset.soTitle||'Pilih '+(el.getAttribute('aria-label')||''),content);
   d.querySelector('.so-choice-list').addEventListener('click',async ev=>{const btn=ev.target.closest('[data-choice-value]');if(!btn)return;const value=btn.dataset.choiceValue;
+   if(field==='category'&&!expenseCategories.includes(value))return;
    if(map)form.mapping[key]=value;else if(key)form.counts[key]={...form.counts[key],unit:value};else form[field]=value;
-   form.touched=true;d.close();let failed=false;if(field==='target')try{targetRows=value?await service.targetCatalog(value):[];}catch(error){notify(error.message,'Gagal memuat tujuan Move. '+error.message);failed=true;}if(form?.kind==='expense'&&!failed)updateExpenseParts(field==='target'?'expense-category':'unit-option');else render();
+   form.touched=true;d.close();let failed=false;if(field==='target')try{targetRows=value?await service.targetCatalog(value):[];}catch(error){notify(error.message,'Gagal memuat tujuan Move. '+error.message);failed=true;}if(form?.kind==='expense'&&!failed){updateExpenseParts(field==='target'||field==='category'?'expense-category':'unit-option');if(field)page()?.querySelector?.('[data-so-field="'+field+'"]')?.focus();}else render();
   });
  }
  async function open(kind,existing,replaceForm=false){
@@ -337,7 +338,7 @@
   if(receipt)return receiptFormHTML(rows,dateButton);
   const dates=k==='close'?'':(k==='sales'?'<label class="flt flt--static"><span class="flt-label">Dari tanggal</span>'+dateButton('start','Pilih tanggal awal')+'</label>':'')+'<label class="flt flt--static"><span class="flt-label">'+(k==='sales'?'Sampai tanggal':'Tanggal')+'</span>'+dateButton('end','Pilih tanggal')+'</label>';
   let extra='';
-  if(k==='expense')extra='<div class="so-category-field"><span>Kategori</span><details class="so-category-dropdown"><summary aria-label="Kategori barang keluar"><span>'+e(form.category)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-category-options">'+expenseCategories.map(x=>'<button type="button" data-so-action="expense-category" data-so-value="'+e(x)+'" aria-pressed="'+(x===form.category)+'">'+e(x)+'</button>').join('')+'</div></details></div>';
+  if(k==='expense')extra='<label class="flt flt--static"><span class="flt-label">Kategori</span>'+pickerButton(form.category,'data-so-field="category" data-so-title="Pilih kategori" aria-label="Kategori barang keluar"',expenseCategories.map(x=>({value:x,label:x})))+'</label>';
   if(form.category==='Move'&&k==='expense')extra+='<label class="flt flt--static"><span class="flt-label">Tujuan</span>'+pickerButton((get().targets||[]).find(x=>x.id===form.target)?.name||'Pilih tujuan aktif','data-so-field="target" data-so-title="Pilih tujuan outlet/divisi"',[{value:'',label:'Pilih tujuan aktif'},...(get().targets||[]).map(x=>({value:x.id,label:x.name}))])+'</label>';
   const noTarget=k==='expense'&&form.category==='Move'&&!(get().targets||[]).length;
   const excelActions=['sales','close'].includes(k)?'<div class="so-actions">'+button('Unduh Template Kosong','excel-form')+'<label class="so-excel-import">Impor Excel<input type="file" accept=".xlsx" data-so-excel-import hidden></label></div>':'';
@@ -669,7 +670,7 @@
   page().innerHTML=header+`
   <div class="so-dashboard-row">
    <section class="so-overview" aria-label="Periode stok" data-so-period-status="${e(p?.status||'')}">
-    <div class="so-period-copy">${p?monthNav:'<span>Periode Stock Opname belum dimulai</span>'}${p?.status==='active'?'':`<strong class="so-period-status">${e(status)}</strong>`}</div>
+    <div class="so-period-copy">${p?monthNav:'<span>Periode Stock Opname belum dimulai</span>'}<strong class="so-period-status">${e(status)}</strong></div>
     <div class="so-actions">${controls}</div>
    </section>
 ${transactionActions}
@@ -887,7 +888,6 @@ ${transactionActions}
    if(name==='month-prev'||name==='month-next'){const ps=periods(),i=ps.findIndex(x=>x.id===period()?.id),next=ps[i+(name==='month-next'?1:-1)];if(next&&await confirmDiscard()){selectedMonth=monthOf(next);form=null;notice='';}return;}
    if(name==='pick-date'){openDatePicker(el.dataset.soField);return;}
    if(name==='pick-choice'){openChoicePicker(el);skipRender=form?.kind==='expense';return;}
-   if(name==='expense-category'&&form?.kind==='expense'){const value=el.dataset.soValue;if(expenseCategories.includes(value)){form.category=value;form.touched=true;expensePart='expense-category';}return;}
    if(name==='unit-option'&&form){const key=el.dataset.soKey,value=el.dataset.soValue,row=catalog().find(r=>r.key===key&&!r.error);if(row?.units?.some(u=>u.unit===value)){form.counts[key]={...form.counts[key],unit:value};form.touched=true;if(form.kind==='expense')expensePart='unit-option';}return;}
    if(name==='expense-add'&&form?.kind==='expense'){
     const key=el.dataset.soItemKey,row=catalog().find(r=>r.key===key&&/^[mw]:/.test(r.key)&&!r.error);
@@ -998,7 +998,7 @@ ${transactionActions}
     try{await service.read();}
     catch(_){if(token===viewGeneration)notify(stockRefreshFailed);}
    }
-   if(token===viewGeneration){busy=false;const history=page()?.querySelector('#soHistory');if(historyOnly&&history)history.outerHTML=historyHTML();else if(expensePart)updateExpenseParts(expensePart);else if(!skipRender)render();if(name==='expense-category')page()?.querySelector?.('.so-category-dropdown summary')?.focus();if(name==='unit-option')page()?.querySelectorAll?.('.so-unit-dropdown').forEach(node=>{if(node.dataset.soUnitKey===el.dataset.soKey)node.querySelector('summary')?.focus();});}
+   if(token===viewGeneration){busy=false;const history=page()?.querySelector('#soHistory');if(historyOnly&&history)history.outerHTML=historyHTML();else if(expensePart)updateExpenseParts(expensePart);else if(!skipRender)render();if(name==='unit-option')page()?.querySelectorAll?.('.so-unit-dropdown').forEach(node=>{if(node.dataset.soUnitKey===el.dataset.soKey)node.querySelector('summary')?.focus();});}
   }
   if(invalidKey&&token===viewGeneration){
    const field=Array.from(page().querySelectorAll?.('[data-so-prop="qty"]')||[]).find(el=>el.dataset.soKey===invalidKey);
@@ -1006,15 +1006,13 @@ ${transactionActions}
   }
  }
  document.addEventListener('click',ev=>{
-  const category=ev.target.closest('.so-category-dropdown');
-  page()?.querySelectorAll?.('.so-category-dropdown[open]').forEach(node=>{if(node!==category)node.open=false;});
   const inside=ev.target.closest('.so-unit-dropdown');
   page()?.querySelectorAll?.('.so-unit-dropdown[open]').forEach(node=>{if(node!==inside)node.open=false;});
   const el=ev.target.closest('[data-so-action]');if(el){ev.preventDefault();action(el.dataset.soAction,el);}
  });
  document.addEventListener('keydown',ev=>{
   if(ev.key!=='Escape')return;
-  const dropdown=ev.target.closest('.so-unit-dropdown[open], .so-category-dropdown[open]');
+  const dropdown=ev.target.closest('.so-unit-dropdown[open]');
   if(dropdown){ev.preventDefault();dropdown.open=false;dropdown.querySelector('summary')?.focus();}
  });
  document.addEventListener('pointerdown',ev=>{
