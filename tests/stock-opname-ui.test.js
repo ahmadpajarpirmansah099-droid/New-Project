@@ -1353,6 +1353,17 @@ test('Stock Opname confirms cancellation, Move adjustment, and period actions', 
   assert.match(t.toasts.at(-1), /Stock Awal dikosongkan/);
 });
 
+test('reopening a closed month names both months and uses a red confirm button', async () => {
+  const t = runtime();
+  t.data.state.periods.unshift({ id: 'oct', start: '2026-10-01', status: 'closed', opening: {} });
+  t.ui.render();
+  assert.match(t.page.innerHTML, /data-so-action="reopen"[^>]*>Buka Kembali Opname Oktober 2026<\/button>/);
+  await t.click('reopen');
+  assert.ok(t.confirmations.includes('Opname Oktober 2026 akan dibuka lagi untuk dikoreksi. November 2026 ditahan sampai hasil koreksi dikonfirmasi.'));
+  assert.equal(t.dialog().buttons['[data-so-accept]'].className, 'so-danger');
+  assert.deepEqual(t.writes.map(w => [w.action, w.input]), [['reopen', { month: '2026-10-01' }]]);
+});
+
 test('saving a transaction works without access to browser storage', async () => {
   const t=runtime(); await t.ui.open('sales');
   t.input({soKey:'s:a',soProp:'qty'},'2');
