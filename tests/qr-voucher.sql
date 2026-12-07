@@ -151,6 +151,16 @@ BEGIN
   PERFORM pg_temp.expect(res->>'result' = 'ALREADY_USED' AND res->'voucher'->>'used_at' IS NOT NULL, 'second redeem says already used, with time');
   PERFORM pg_temp.expect(public.voucher_redeem(ws, tok[2], NULL, g[2], gen_random_uuid())->>'result' = 'GUEST_HAS_VOUCHER', 'one voucher per visit');
 
+  -- guest detail: which voucher this guest used (migration 20261208120000)
+  res := public.voucher_for_guest(ws, g[2]);
+  PERFORM pg_temp.expect(res->>'code_hint' ~ '^VCH-····[0-9A-Z]{4}$' AND res->>'category' = 'Promo Lebaran' AND res->>'redeemed_at' IS NOT NULL, 'guest detail shows the masked voucher');
+  PERFORM pg_temp.expect(public.voucher_for_guest(ws, g[4]) IS NULL, 'guest without a voucher shows nothing');
+  PERFORM pg_temp.act(svc_bar);
+  PERFORM pg_temp.expect(pg_temp.denied(format('SELECT public.voucher_for_guest(%L, %L)', ws, g[2])), 'service outside the Service division cannot look up');
+  PERFORM pg_temp.act(svc_b);
+  PERFORM pg_temp.expect(pg_temp.denied(format('SELECT public.voucher_for_guest(%L, %L)', ws, g[2])), 'other outlet cannot look up');
+  PERFORM pg_temp.act(svc);
+
   -- manual entry: chosen prefix + 8 characters, case, spaces and dashes forgiven
   PERFORM pg_temp.expect(public.voucher_preview(ws, lower(substr(codes[2], 5, 4)) || ' - ' || lower(substr(codes[2], 9)), 'VCH')->>'result' = 'OK', 'manual body with prefix');
   PERFORM pg_temp.expect(public.voucher_preview(ws, lower(codes[2]), NULL)->>'result' = 'OK', 'manual full code');
@@ -181,6 +191,7 @@ BEGIN
   -- ------------------------------------------------ undo, then the voucher can be used once more
   PERFORM pg_temp.expect(public.voucher_undo_redeem(ids[1], 'salah scan', gen_random_uuid())->>'result' = 'OK', 'developer undo');
   PERFORM pg_temp.act(svc);
+  PERFORM pg_temp.expect(public.voucher_for_guest(ws, g[2]) IS NULL, 'undone redemption no longer shows on the guest');
   PERFORM pg_temp.expect(public.voucher_redeem(ws, tok[1], NULL, g[5], gen_random_uuid())->>'result' = 'OK', 'undone voucher redeems again once');
   PERFORM pg_temp.expect(public.voucher_redeem(ws, tok[1], NULL, g[6], gen_random_uuid())->>'result' = 'ALREADY_USED', 'and only once');
 

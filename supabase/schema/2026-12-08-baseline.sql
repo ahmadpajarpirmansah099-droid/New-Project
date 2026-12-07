@@ -1,6 +1,6 @@
 -- Baseline schema snapshot of the production database.
 -- Captured: 2026-12-08 from Supabase project niwapjafzaizlnenuyui (PostgreSQL 17.11),
--- right after migration 20261208100100_qr_voucher_template_bucket.
+-- right after migration 20261208120000_qr_voucher_guest_lookup.
 -- Contents: the public and private schemas (tables, row level security policies,
 -- triggers, functions). No data is included.
 -- Not included: the auth, storage and vault schemas and the anon/authenticated/service_role
@@ -17,7 +17,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict wgqIScSjdbucEBNsotkgLbi4sprwyBv0rcg25XXAK7VsI5UZt2I8kVxG0irWahq
+\restrict FaL2dMMEvTZQXxhhCv2U2il8j5L4u5MZJXesBxC5WU201NERvixK9xd5avnaUzz
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.12 (Ubuntu 17.12-1.pgdg22.04+1)
@@ -3326,6 +3326,28 @@ $$;
 
 
 --
+-- Name: voucher_for_guest(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.voucher_for_guest(p_workspace_id uuid, p_guest_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+BEGIN
+  IF NOT private.voucher_can_redeem(p_workspace_id) THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Akses voucher ditolak.';
+  END IF;
+  RETURN (
+    SELECT jsonb_build_object('code_hint', c.prefix || '-····' || v.short_code_tail, 'category', c.name, 'redeemed_at', r.redeemed_at)
+    FROM public.voucher_redemptions AS r
+    JOIN public.vouchers AS v ON v.id = r.voucher_id
+    JOIN public.voucher_categories AS c ON c.id = v.category_id
+    WHERE r.guest_id = p_guest_id AND r.workspace_id = p_workspace_id AND r.undone_at IS NULL);
+END
+$$;
+
+
+--
 -- Name: voucher_list(uuid, text, uuid, uuid, integer, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6425,5 +6447,5 @@ CREATE POLICY workspaces_member_read ON public.workspaces FOR SELECT TO authenti
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wgqIScSjdbucEBNsotkgLbi4sprwyBv0rcg25XXAK7VsI5UZt2I8kVxG0irWahq
+\unrestrict FaL2dMMEvTZQXxhhCv2U2il8j5L4u5MZJXesBxC5WU201NERvixK9xd5avnaUzz
 

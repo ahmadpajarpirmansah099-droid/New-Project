@@ -149,6 +149,7 @@ function openDetail(id) {
     '<div class="detail-history-heading">Riwayat perubahan</div>' +
     '<div class="timeline" id="guestDetailTimeline">' + (timeline || '<div class="timeline-loading">Memuat riwayat...</div>') + '</div>'
   );
+  window.VoucherUI?.showGuestVoucher(id);
 
   if (window.GuestOpsService?.loadGuestAudit) {
     window.GuestOpsService.loadGuestAudit(id).then(audit => {

@@ -685,6 +685,20 @@
       '<div class="sheet-actions"><button class="secondary" type="button" data-vc="popup-close">Tutup</button>' + (retry ? '<button class="primary" type="button" data-vc="retry">Coba lagi</button>' : '') + '</div></div>');
   }
 
+  // Guest detail: one extra cell when the guest used a voucher. Fails quietly; the detail is useful without it.
+  async function showGuestVoucher(guestId) {
+    let v;
+    try { v = await svc().forGuest(guestId); } catch (error) { console.error(error); return; }
+    const grid = $('sheetContent').querySelector('.detail-grid');
+    // sheetGuest is app.js's top-level `let`: shared between scripts, but not on window.
+    if (!v || !grid || typeof sheetGuest === 'undefined' || sheetGuest !== guestId || $('vcGuestVoucher')) return;
+    const cell = document.createElement('div');
+    cell.className = 'detail-cell detail-cell-full';
+    cell.id = 'vcGuestVoucher';
+    cell.innerHTML = '<small>Voucher</small><b><span class="vc-mono">' + h(v.code_hint) + '</span> · ' + h(v.category) + ' · ditukar ' + fmtAt(v.redeemed_at) + '</b>';
+    grid.insertBefore(cell, grid.querySelector('.detail-move-table'));
+  }
+
   // ---------------------------------------------------------------- events
   document.addEventListener('click', async ev => {
     const t = ev.target.closest('[data-vc]');
@@ -798,5 +812,5 @@
   });
   document.addEventListener('click', ev => { if (ev.target.id === 'vcPopupBackdrop') closePopup(); });
 
-  window.VoucherUI = { show, mountField, checkForm, afterSaved, closeReasonSheet };
+  window.VoucherUI = { show, mountField, checkForm, afterSaved, closeReasonSheet, showGuestVoucher };
 })();
