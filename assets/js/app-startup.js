@@ -52,8 +52,9 @@ function resolveWorkspaceLandingPage(requestedPage, authContext, hasGuestOpsAcce
     (requestedPage !== 'stock-opname' || window.StockOpnameService?.available());
   const guestPageUnavailable = GUEST_OPERATION_PAGES.includes(requestedPage) && !hasGuestOpsAccess;
   const divisionsOverviewUnavailable = requestedPage === 'all-divisions' && authContext.divisionMode !== 'all';
+  const developerPageUnavailable = requestedPage === 'vouchers' && !authContext.isGlobalDeveloper;
 
-  if (requestedPageExists && !guestPageUnavailable && !divisionsOverviewUnavailable) return requestedPage;
+  if (requestedPageExists && !guestPageUnavailable && !divisionsOverviewUnavailable && !developerPageUnavailable) return requestedPage;
   return hasGuestOpsAccess ? 'dashboard' : 'master-items';
 }
 

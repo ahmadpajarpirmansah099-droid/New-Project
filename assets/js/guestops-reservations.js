@@ -243,6 +243,7 @@ function openReservationForm(id) {
  ['Non Smoking','Smoking'].map(x=>'<button class="reservation-select-option'+(x===smoking?' selected':'')+'" type="button" data-app-action="selectReservationSmoking" data-app-value="'+x+'"><span>'+x+'</span></button>').join('')+
  '</div></div></div><div class="field flt"><label class="flt-label" for="rNote">Catatan (opsional)</label><textarea id="rNote" aria-label="Catatan (opsional)" placeholder=" " rows="2" maxlength="1000">'+v(r?.note||'')+'</textarea></div>'+
  '<div class="sheet-actions"><button type="button" class="secondary" data-app-action="closeSheet">Batal</button><button class="primary" type="submit">'+(r?'Simpan perubahan':'Simpan reservasi')+'</button></div></form>');
+ if(!r||r.status==='pending')window.VoucherUI?.mountField('reservation');
 }
 
 function toggleReservationSmokingOptions() {
@@ -432,6 +433,7 @@ async function saveReservation(e) {
  if(!name||!date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast('Lengkapi data reservasi terlebih dahulu');return;}
  if(!existing&&(date<todayKey()||(date===todayKey()&&time<new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())))){toast('Tanggal dan jam tidak boleh di masa lalu');return;}
  if(phone&&!/^(\+?62|0)\d{8,13}$/.test(phone.replace(/[\s-]/g,''))){toast('Format WhatsApp belum sesuai');return;}
+ if(window.VoucherUI&&!window.VoucherUI.checkForm('reservation'))return;
  const previous=existing?{...existing}:null,reservation=existing||{id:uid(),code:'',status:'pending',created:Date.now(),guestId:null};
  Object.assign(reservation,{name,pack,date,time,phone,smoking,note});reservationMonth=date.slice(0,7);reservationDate=date;closeSheet();
  try{
@@ -440,6 +442,7 @@ async function saveReservation(e) {
   if(await save()===false){if(existing)Object.assign(existing,previous);else state.reservations=state.reservations.filter(x=>x.id!==reservation.id);renderAll();toast('Perubahan reservasi belum tersimpan. Coba lagi.');return;}
  }catch(error){if(existing)Object.assign(existing,previous);else state.reservations=state.reservations.filter(x=>x.id!==reservation.id);renderAll();console.error(error);toast('Reservasi belum berhasil disimpan. Coba lagi.');return;}
  toast(existing?'Perubahan reservasi tersimpan':'Reservasi tersimpan · '+reservation.code);
+ window.VoucherUI?.afterSaved('reservation',reservation);
 }
 
 function callReservationWhatsApp(id) {

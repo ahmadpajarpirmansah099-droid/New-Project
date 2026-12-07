@@ -146,6 +146,15 @@ function setWorkspaceHeader(page) {
   const meta = $('workspaceBrandmeta');
   if (!mark || !name || !meta) return;
 
+  if (page === 'vouchers') {
+    mark.classList.remove('is-master');
+    mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg>';
+    name.textContent = 'QR VOUCHER';
+    const context = window.AppAuth?.getContext();
+    meta.textContent = (context?.workspaceName || 'OUTLET') + ' · ' + (context?.activeDivisionName || '');
+    return;
+  }
+
   if (isMasterWorkspace) {
     mark.classList.add('is-master');
     mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M4 7.5 12 12l8-4.5M12 12v9M8 5.3l8 4.5"/></svg>';
@@ -202,8 +211,10 @@ function applyRoleNavigation() {
   document.querySelectorAll('.quick-menu-item[data-quick-context="guest"]').forEach(item => {
     item.style.display = canUseGuestOps ? '' : 'none';
   });
-  const monitoringItem = document.querySelector('.drawer-item[data-page="user-monitoring"]');
-  if (monitoringItem) monitoringItem.style.display = window.AppAuth?.getContext()?.isGlobalDeveloper ? '' : 'none';
+  const isDeveloper = Boolean(window.AppAuth?.getContext()?.isGlobalDeveloper);
+  document.querySelectorAll('.drawer-item[data-page="user-monitoring"], .drawer-item[data-page="vouchers"]').forEach(item => {
+    item.style.display = isDeveloper ? '' : 'none';
+  });
 }
 
 let userGuideFeaturePromise = null;
@@ -259,6 +270,10 @@ function go(page) {
     toast('User Monitoring hanya tersedia untuk Developer.');
     return;
   }
+  if (page === 'vouchers' && !currentContext?.isGlobalDeveloper) {
+    toast('QR Voucher hanya tersedia untuk Developer.');
+    return;
+  }
   document.body.dataset.divisionMode = currentContext?.divisionMode || 'single';
   if (!canAccessGuestOperations() && GUEST_OPERATION_PAGES.includes(page)) {
     toast('Guest Operational hanya tersedia untuk akun Service.');
@@ -276,12 +291,13 @@ function go(page) {
     item.classList.toggle('active', item.dataset.page === page);
   });
 
-  $('fab').style.display = ['settings', 'user-monitoring', 'user-guide'].includes(page) ? 'none' : 'grid';
+  $('fab').style.display = ['settings', 'user-monitoring', 'user-guide', 'vouchers'].includes(page) ? 'none' : 'grid';
 
   if (page === 'settings') syncSeatingSettingInput();
   if (page === 'user-monitoring') window.UserMonitoring?.onPageShown?.();
   if (page === 'dashboard') dashboardCountUpPending = true;
   if (page === 'all-divisions') loadAllDivisionsOverview();
+  if (page === 'vouchers') window.VoucherUI?.show();
 
   renderAll();
   if (GUEST_OPERATION_PAGES.includes(page) && !GUEST_OPERATION_PAGES.includes(previousPage)) {
