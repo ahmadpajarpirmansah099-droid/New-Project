@@ -35,6 +35,6 @@ The live database remains the source of truth until the historical source gap is
 ## Rebuildable baseline
 
 A full schema snapshot (tables, RLS policies, triggers, private helpers, no data) is
-committed at `../schema/2026-11-20-baseline.sql`. It can rebuild an empty Supabase
+committed at `../schema/2026-12-08-baseline.sql`. It can rebuild an empty Supabase
 project while the migration gap above stays open. Restore instructions are in
 `../schema/README.md`.
