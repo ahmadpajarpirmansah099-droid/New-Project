@@ -54,6 +54,7 @@
     setValidity: (id, from, until, reason, key) => rpc('voucher_set_validity', {
       p_voucher_id: id, p_valid_from: from, p_valid_until: until, p_reason: reason, p_request_id: key
     }),
+    forGuest: guestId => rpc('voucher_for_guest', { p_workspace_id: ws(), p_guest_id: guestId }),
     preview: (code, prefix) => rpc('voucher_preview', { p_workspace_id: ws(), p_code: code, p_prefix: prefix || null }),
     redeem: (code, prefix, guestId, key) => rpc('voucher_redeem', {
       p_workspace_id: ws(), p_code: code, p_prefix: prefix || null, p_guest_id: guestId, p_request_id: key, p_device_id: deviceId()
