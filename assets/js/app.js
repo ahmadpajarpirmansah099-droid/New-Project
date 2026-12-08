@@ -178,6 +178,7 @@ function setWorkspaceHeader(page) {
     'waiting': 'ANTREAN',
     'history': 'RIWAYAT',
     'reservations': 'RESERVASI',
+    'recap': 'REKAP BULANAN',
     'settings': 'PENGATURAN',
     'user-guide': 'PANDUAN PENGGUNA',
     'user-monitoring': 'USER MONITORING'
@@ -187,7 +188,7 @@ function setWorkspaceHeader(page) {
   meta.textContent = context?.isGlobalDeveloper ? (context.workspaceName || 'OUTLET') + ' · ' + (context.activeDivisionName || '') : 'ADMIN WORKSPACE';
 }
 
-const GUEST_OPERATION_PAGES = ['dashboard', 'waiting', 'history', 'reservations', 'settings'];
+const GUEST_OPERATION_PAGES = ['dashboard', 'waiting', 'history', 'reservations', 'recap', 'settings'];
 
 function canAccessGuestOperations() {
   const context = window.AppAuth?.getContext();
@@ -298,6 +299,7 @@ function go(page) {
   if (page === 'dashboard') dashboardCountUpPending = true;
   if (page === 'all-divisions') loadAllDivisionsOverview();
   if (page === 'vouchers') window.VoucherUI?.show();
+  if (page === 'recap') loadRecap();
 
   renderAll();
   if (GUEST_OPERATION_PAGES.includes(page) && !GUEST_OPERATION_PAGES.includes(previousPage)) {
@@ -368,7 +370,7 @@ function runQuickAction(action) {
     return;
   }
 
-  if (['waiting', 'reservations', 'history', 'wips', 'menus'].includes(action)) {
+  if (['waiting', 'reservations', 'history', 'recap', 'wips', 'menus'].includes(action)) {
     go(action);
   }
 }

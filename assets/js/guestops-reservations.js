@@ -7,6 +7,8 @@ let reservationDate = todayKey();
 const reservationStatusLabel = status => ({
   pending: 'Menunggu Reservasi',
   seated: 'Duduk',
+  arrived: 'Datang',
+  no_show: 'Tidak datang',
   cancelled: 'Dibatalkan'
 }[status] || status);
 
@@ -56,8 +58,8 @@ function renderDashboardReservations() {
     const items = state.reservations.filter(reservation => reservation.date === date);
     const dots =
       (items.some(item => item.status === 'pending') ? '<i></i>' : '') +
-      (items.some(item => item.status === 'seated') ? '<i class="seated"></i>' : '') +
-      (items.some(item => item.status === 'cancelled') ? '<i class="cancelled"></i>' : '');
+      (items.some(item => ['seated', 'arrived'].includes(item.status)) ? '<i class="seated"></i>' : '') +
+      (items.some(item => ['cancelled', 'no_show'].includes(item.status)) ? '<i class="cancelled"></i>' : '');
     cells += '<button type="button" class="reservation-day' +
       (date === todayKey() ? ' today' : '') +
       (date === reservationDate ? ' selected' : '') +
@@ -157,8 +159,8 @@ function renderReservations(animateDateChange = false) {
 
     const dots =
       (items.some(item => item.status === 'pending') ? '<i></i>' : '') +
-      (items.some(item => item.status === 'seated') ? '<i class="seated"></i>' : '') +
-      (items.some(item => item.status === 'cancelled') ? '<i class="cancelled"></i>' : '');
+      (items.some(item => ['seated', 'arrived'].includes(item.status)) ? '<i class="seated"></i>' : '') +
+      (items.some(item => ['cancelled', 'no_show'].includes(item.status)) ? '<i class="cancelled"></i>' : '');
 
     cells +=
       '<button type="button" class="reservation-day' +
@@ -184,7 +186,9 @@ function renderReservations(animateDateChange = false) {
   const reservationList = $('reservationList');
   reservationList.innerHTML = reservations.length
     ? reservations.map(reservation => {
-        const actions = reservation.status === 'pending'
+        const actions = reservationNeedsOutcome(reservation)
+          ? '<span class="reservation-outcome-question">Sudah datang?</span>' + reservationOutcomeButtons(reservation)
+          : reservation.status === 'pending'
           ? '<button class="seat-action" data-app-action="seatReservation" data-app-id="' + esc(reservation.id) + '">Dudukkan tamu</button>' +
             '<button class="cancel-action" data-app-action="cancelReservation" data-app-id="' + esc(reservation.id) + '">Batalkan</button>'
           : '';

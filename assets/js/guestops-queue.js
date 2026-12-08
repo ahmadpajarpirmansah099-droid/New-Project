@@ -383,6 +383,7 @@ function renderAll() {
   if ($('page-waiting')?.classList.contains('active')) renderQueue();
   if ($('page-history')?.classList.contains('active')) renderHistory();
   if ($('page-reservations')?.classList.contains('active')) renderReservations();
+  if ($('page-recap')?.classList.contains('active')) renderRecap();
 }
 function setFilter(f){activeFilter=f;document.querySelectorAll('#queueFilters .filter').forEach(b=>b.classList.toggle('active',b.dataset.filter===f));renderQueue()}
 function openDashboardStatus(status){

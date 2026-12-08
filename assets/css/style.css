@@ -2007,14 +2007,31 @@ button.history-date {
   color:#826b21;
 }
 
-.reservation-status.seated {
+.reservation-status.seated,
+.reservation-status.arrived {
   background:#e6f3e9;
   color:#397b55;
 }
 
-.reservation-status.cancelled {
+.reservation-status.cancelled,
+.reservation-status.no_show {
   background:#f8e9eb;
   color:#a64f5c;
+}
+
+.reservation-outcome-question {
+  align-self:center;
+  margin-right:auto;
+  font-size:12px;
+  font-weight:800;
+}
+
+.recap-metrics {
+  grid-template-columns:repeat(2,1fr);
+}
+
+@media (min-width: 900px) {
+  .recap-metrics { grid-template-columns:repeat(4,1fr); }
 }
 
 .reservation-actions {
