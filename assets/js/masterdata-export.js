@@ -476,6 +476,7 @@
   root.MasterDataExport = {
     buildSheets: buildSheets,
     makeWorkbookBlob: makeWorkbookBlob,
+    downloadBlob: downloadBlob,
     exportPage: exportPage
   };
   root.document.addEventListener('click', handleClick);

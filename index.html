@@ -152,6 +152,10 @@
     <button class="page-back" type="button" data-action="returnToGuestOperational" aria-label="Kembali ke Guest Operational"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h12"/></svg><span>Guest Operational</span></button>
     <div class="page-title">Rekap Bulanan</div><p class="page-sub">Jumlah tamu menurut cara masuk dan status akhir reservasi.</p>
     <div class="reservation-toolbar">
+      <div class="reservation-toolbar-heading">
+        <span class="eyebrow">PERIODE REKAP</span>
+        <button class="reservation-today-button" type="button" id="recapDownload" data-action="downloadRecapExcel">Download Excel</button>
+      </div>
       <div class="reservation-toolbar-month">
         <strong id="recapMonthLabel"></strong>
         <div class="reservation-month-nav">
