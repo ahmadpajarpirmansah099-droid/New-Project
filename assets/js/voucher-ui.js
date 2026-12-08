@@ -109,7 +109,7 @@
   const select = (label, value, attrs) => '<button class="vc-select" type="button" ' + attrs + '><span><small>' + h(label) + '</small><b>' + h(value) + '</b></span>' + chev + '</button>';
   const chip = (status, text) => '<span class="vc-chip is-' + status + '"><span class="vc-light is-' + status + '" aria-hidden="true"></span>' + h(text) + '</span>';
   const catLabel = c => c.name + ' (' + c.prefix + ')';
-  const batchLabel = b => b.category + ' · ' + fmtDay(b.created_at) + ' (' + b.quantity + ')';
+  const batchLabel = b => b.category + ' · ' + fmtAt(b.created_at) + ' (' + b.quantity + ')'; // time tells same-day batches apart
 
   async function show() {
     S.editor = null;
