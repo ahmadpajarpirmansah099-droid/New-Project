@@ -281,7 +281,7 @@
     root.print();
   }
 
-  const api = { crc32, withDpi, zip, cmToPx, sheetLayout, pdf, render, downloadPng, share, downloadZip, downloadA4, print };
+  const api = { crc32, withDpi, zip, cmToPx, sheetLayout, pdf, loadQrLib, render, downloadPng, share, downloadZip, downloadA4, print };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.VoucherPrint = api;
 })(typeof window !== 'undefined' ? window : globalThis);
