@@ -109,6 +109,7 @@
   const select = (label, value, attrs) => '<button class="vc-select" type="button" ' + attrs + '><span><small>' + h(label) + '</small><b>' + h(value) + '</b></span>' + chev + '</button>';
   const chip = (status, text) => '<span class="vc-chip is-' + status + '"><span class="vc-light is-' + status + '" aria-hidden="true"></span>' + h(text) + '</span>';
   const catLabel = c => c.name + ' (' + c.prefix + ')';
+  const batchLive = b => !b.cancelled_at && ((b.counts?.active || 0) + (b.counts?.bound || 0)) > 0;
   const batchLabel = b => b.category + ' · ' + fmtAt(b.created_at) + ' (' + b.quantity + ')'; // time tells same-day batches apart
 
   async function show() {
@@ -235,6 +236,13 @@
   }
 
   // ---------------------------------------------------------------- batches
+  // The Batch filter lists running batches first; finished or cancelled ones sit behind one extra choice.
+  function batchOptions(done) {
+    const rows = S.batches.filter(b => batchLive(b) !== done).map(b => ({ value: b.id, label: batchLabel(b) }));
+    if (done) return rows;
+    const rest = S.batches.length - rows.length;
+    return [{ value: '', label: 'Semua' }, ...rows, ...(rest ? [{ value: 'done', label: 'Tampilkan batch selesai (' + rest + ') ›' }] : [])];
+  }
   function batchHtml() {
     const f = S.batchForm || (S.batchForm = { quantity: 100, from: todayKey(), until: '' });
     const cats = S.cats.filter(c => c.is_active), tpls = S.templates.filter(t => t.is_active && t.latest);
@@ -249,8 +257,10 @@
       '<p class="vc-hint">Template</p><div class="vc-templates" role="radiogroup" aria-label="Template">' +
       tpls.map(t => '<button class="vc-template" type="button" role="radio" data-vc="batch-tpl" data-id="' + t.latest.id + '" aria-checked="' + (t.latest.id === f.template_version_id) + '"><img data-path="' + h(t.latest.image_path) + '" alt=""><span>' + h(t.name) + '<small> · v' + t.latest.version_no + '</small></span></button>').join('') + '</div>' +
       '<div class="sheet-actions"><button class="primary" type="button" data-vc="batch-create" id="vcBatchCreate">Buat ' + h(f.quantity) + ' voucher</button></div></section>';
-    const list = '<section class="so-panel"><div class="vc-panel-head"><h2>Daftar batch</h2><small>' + S.batches.length + ' batch</small></div>' +
-      (S.batches.length ? '' : '<p class="vc-hint">Belum ada batch.</p>') + S.batches.map(batchItem).join('') + '</section>';
+    const live = S.batches.filter(batchLive), done = S.batches.filter(b => !batchLive(b));
+    const list = '<section class="so-panel"><div class="vc-panel-head"><h2>Batch berjalan</h2><small>' + live.length + ' batch</small></div>' +
+      (S.batches.length ? (live.length ? '' : '<p class="vc-hint">Tidak ada batch yang masih punya voucher aktif.</p>') : '<p class="vc-hint">Belum ada batch.</p>') + live.map(batchItem).join('') +
+      (done.length ? '<details class="vc-done"><summary>Batch selesai (' + done.length + ')</summary>' + done.map(batchItem).join('') + '</details>' : '') + '</section>';
     return '<div class="vc-split">' + form + list + '</div>';
   }
   function batchItem(b) {
@@ -259,8 +269,8 @@
     const counts = b.counts || {};
     const tags = ['active', 'bound', 'redeemed', 'expired', 'voided'].filter(s => counts[s]).map(s => chip(s, counts[s] + ' ' + STATUS[s].toLowerCase())).join('');
     return '<div class="vc-item"><div><h3>' + h(b.category) + ' · ' + b.quantity + ' voucher</h3><p>Dibuat ' + fmtDay(b.created_at) + ' · berlaku ' + fmtRange(b.valid_from, b.valid_until) + (tpl ? ' · template ' + h(tpl.name) : '') + '</p></div>' +
-      '<span class="vc-chip is-active">Berjalan</span><div class="vc-tags">' + tags + '</div>' +
-      '<div class="vc-actions"><button type="button" data-vc="print-batch" data-id="' + b.id + '">Cetak QR</button><button type="button" data-vc="zip-batch" data-id="' + b.id + '">Unduh ZIP</button><button type="button" class="vc-danger" data-vc="void-batch" data-id="' + b.id + '">Batalkan batch…</button></div></div>';
+      (batchLive(b) ? '<span class="vc-chip is-active">Berjalan</span>' : '<span class="vc-chip">Selesai</span>') + '<div class="vc-tags">' + tags + '</div>' +
+      (batchLive(b) ? '<div class="vc-actions"><button type="button" data-vc="print-batch" data-id="' + b.id + '">Cetak QR</button><button type="button" data-vc="zip-batch" data-id="' + b.id + '">Unduh ZIP</button><button type="button" class="vc-danger" data-vc="void-batch" data-id="' + b.id + '">Batalkan batch…</button></div>' : '') + '</div>';
   }
   async function createBatch() {
     const f = S.batchForm, qty = Number(f.quantity);
@@ -727,8 +737,9 @@
         const key = t.dataset.v;
         const options = key === 'status' ? [{ value: '', label: 'Semua' }, ...Object.entries(STATUS).map(([value, label]) => ({ value, label }))]
           : key === 'category_id' ? [{ value: '', label: 'Semua' }, ...S.cats.map(c => ({ value: c.id, label: catLabel(c) }))]
-            : [{ value: '', label: 'Semua' }, ...S.batches.map(b => ({ value: b.id, label: batchLabel(b) }))];
-        const picked = await pickChoice(t.querySelector('small').textContent, options, S.filters[key] || '');
+            : batchOptions(false);
+        let picked = await pickChoice(t.querySelector('small').textContent, options, S.filters[key] || '');
+        if (picked?.value === 'done') picked = await pickChoice('Batch selesai', batchOptions(true), S.filters[key] || '');
         if (!picked) return;
         S.filters[key] = picked.value || null;
         try { await loadList(); render(); } catch (error) { fail(error); }
