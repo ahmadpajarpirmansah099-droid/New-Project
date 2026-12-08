@@ -179,6 +179,7 @@ function setWorkspaceHeader(page) {
     'history': 'RIWAYAT',
     'reservations': 'RESERVASI',
     'recap': 'REKAP BULANAN',
+    'recap-list': 'REKAP BULANAN',
     'settings': 'PENGATURAN',
     'user-guide': 'PANDUAN PENGGUNA',
     'user-monitoring': 'USER MONITORING'
@@ -188,7 +189,7 @@ function setWorkspaceHeader(page) {
   meta.textContent = context?.isGlobalDeveloper ? (context.workspaceName || 'OUTLET') + ' · ' + (context.activeDivisionName || '') : 'ADMIN WORKSPACE';
 }
 
-const GUEST_OPERATION_PAGES = ['dashboard', 'waiting', 'history', 'reservations', 'recap', 'settings'];
+const GUEST_OPERATION_PAGES = ['dashboard', 'waiting', 'history', 'reservations', 'recap', 'recap-list', 'settings'];
 
 function canAccessGuestOperations() {
   const context = window.AppAuth?.getContext();
@@ -299,7 +300,8 @@ function go(page) {
   if (page === 'dashboard') dashboardCountUpPending = true;
   if (page === 'all-divisions') loadAllDivisionsOverview();
   if (page === 'vouchers') window.VoucherUI?.show();
-  if (page === 'recap') loadRecap();
+  // Coming back from a recap list keeps the loaded month instead of fetching it again.
+  if (page === 'recap' && previousPage !== 'recap-list') loadRecap();
 
   renderAll();
   if (GUEST_OPERATION_PAGES.includes(page) && !GUEST_OPERATION_PAGES.includes(previousPage)) {
@@ -561,7 +563,6 @@ function initAppSelectObserver() {
 }
 
 function openSheet(content) {
-  $('sheet').classList.remove('operational-modal');
   $('sheetContent').innerHTML = content;
   initAppSelectObserver();
   enhanceAppSelects($('sheetContent'));

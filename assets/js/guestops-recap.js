@@ -34,7 +34,6 @@ function recapCounts(guests, reservations, month, directSeatIds, today = todayKe
   return { guest, reservation };
 }
 
-let recapLists = { guest: {}, reservation: {} };
 let recapOpenListKey = '';
 const recapListTitles = {
   'guest:wl': 'Tercatat menunggu', 'guest:direct': 'Langsung duduk', 'guest:reservation': 'Tamu dari reservasi', 'guest:cancelled': 'Tamu batal',
@@ -43,21 +42,78 @@ const recapListTitles = {
 
 function openRecapList(key) {
   key = typeof key === 'string' ? key : this?.dataset.appValue;
-  const [kind, group] = String(key).split(':');
-  const items = recapLists[kind]?.[group];
-  if (!items || !recapListTitles[key]) return;
+  if (!recapListTitles[key] || (key.startsWith('guest:') && !(recapDirectSeatIds instanceof Set))) return;
   recapOpenListKey = key;
-  const month = reservationDateText(recapMonth + '-01', { month: 'long', year: 'numeric' });
-  const list = kind === 'guest'
-    ? items.map((g, i) => guestCard(g, i, true)).join('')
-    : items.map(recapReservationCard).join('');
-  openSheet('<div class="sheet-head"><h2>' + esc(recapListTitles[key]) + '</h2><button class="close" data-app-action="closeSheet">✕</button></div>' +
-    '<p class="page-sub">' + esc(month) + ' · ' + items.length + (kind === 'guest' ? ' tamu' : ' reservasi') + '</p>' +
-    '<div class="' + (kind === 'guest' ? 'queue-list' : 'reservation-list') + ' recap-sheet-list">' +
-      (list || '<div class="reservation-empty"><strong>Belum ada data</strong>Tidak ada data di bulan ini.</div>') +
-    '</div>');
-  // Desktop: the wide centered popup, so the list can sit in two columns like the waiting list.
-  $('sheet').classList.toggle('operational-modal', window.matchMedia('(min-width: 900px)').matches);
+  recapListDay = '';
+  go('recap-list');
+}
+
+let recapListDay = ''; // '' = every date of the month
+
+// The open card's records grouped per date, in the order the group is already sorted.
+function recapListByDay() {
+  const [kind, group] = recapOpenListKey.split(':');
+  const lists = recapCounts(state.guests || [], state.reservations || [], recapMonth, recapDirectSeatIds instanceof Set ? recapDirectSeatIds : new Set());
+  const byDay = new Map();
+  lists[kind][group].forEach(item => {
+    const day = kind === 'guest' ? item.day : item.date;
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(item);
+  });
+  return { kind, byDay };
+}
+
+function renderRecapList() {
+  if (!$('recapListBody') || !recapListTitles[recapOpenListKey]) return;
+  const { kind, byDay } = recapListByDay();
+  if (recapListDay && !byDay.has(recapListDay)) recapListDay = '';
+  const days = recapListDay ? [[recapListDay, byDay.get(recapListDay)]] : Array.from(byDay);
+  const total = days.reduce((sum, [, dayItems]) => sum + dayItems.length, 0);
+  const unit = kind === 'guest' ? ' tamu' : ' reservasi';
+  $('recapListTitle').textContent = recapListTitles[recapOpenListKey];
+  $('recapListSub').textContent = reservationDateText(recapMonth + '-01', { month: 'long', year: 'numeric' }) + ' · ' + total + unit;
+  $('recapDayLabel').textContent = recapListDay ? reservationDateText(recapListDay, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Semua tanggal';
+  $('recapListBody').innerHTML = total
+    ? days.map(([day, dayItems]) =>
+        '<div class="section-head"><h2>' + esc(reservationDateText(day)) + '</h2><span class="recap-day-count">' + dayItems.length + unit + '</span></div>' +
+        '<div class="' + (kind === 'guest' ? 'queue-list' : 'reservation-list') + ' recap-day-list">' +
+          (kind === 'guest' ? dayItems.map((g, i) => guestCard(g, i, true)) : dayItems.map(recapReservationCard)).join('') +
+        '</div>').join('')
+    : '<div class="reservation-empty"><strong>Belum ada data</strong>Tidak ada data di bulan ini.</div>';
+}
+
+// One month calendar; only dates that have records can be picked.
+function openRecapDayPicker() {
+  const trigger = this instanceof HTMLElement ? this : $('recapDayTrigger');
+  const { byDay } = recapListByDay();
+  const [year, month] = recapMonth.split('-').map(Number);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'dashboard-date-dialog';
+  dialog.setAttribute('aria-label', 'Pilih tanggal');
+  let cells = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(day => '<span class="dashboard-calendar-weekday reservation-weekday">' + day + '</span>').join('');
+  for (let i = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); i > 0; i--) cells += '<span class="dashboard-calendar-empty" aria-hidden="true"></span>';
+  for (let day = 1; day <= new Date(Date.UTC(year, month, 0)).getUTCDate(); day++) {
+    const value = reservationDateKey(year, month, day);
+    const count = byDay.get(value)?.length || 0;
+    cells += '<button type="button" class="dashboard-calendar-day reservation-day' + (value === recapListDay ? ' selected' : '') + (value === todayKey() ? ' today' : '') +
+      '" data-recap-day="' + value + '" aria-label="' + esc(reservationDateText(value)) + ', ' + count + ' data" aria-pressed="' + (value === recapListDay) + '"' + (count ? '' : ' disabled') + '>' + day + '</button>';
+  }
+  dialog.innerHTML = '<header><div><small>REKAP BULANAN</small><h2>Pilih tanggal</h2></div><button type="button" class="dashboard-date-close" aria-label="Tutup">×</button></header>' +
+    '<div class="dashboard-calendar-panel"><div class="dashboard-calendar-nav"><strong>' + esc(reservationDateText(recapMonth + '-01', { month: 'long', year: 'numeric' })) + '</strong></div>' +
+    '<div class="dashboard-calendar-grid">' + cells + '</div></div>' +
+    '<p class="dashboard-calendar-limit">Tanggal yang bisa dipilih hanya yang ada datanya.</p>' +
+    '<footer><button type="button" class="dashboard-range-apply" data-recap-day="">Semua tanggal</button></footer>';
+  document.body.appendChild(dialog);
+  dialog.addEventListener('click', event => {
+    const pick = event.target.closest('[data-recap-day]');
+    if (pick && !pick.disabled) {
+      recapListDay = pick.dataset.recapDay;
+      renderRecapList();
+      dialog.close();
+    } else if (event.target === dialog || event.target.closest('.dashboard-date-close')) dialog.close();
+  });
+  dialog.addEventListener('close', () => { dialog.remove(); trigger?.focus(); }, { once: true });
+  dialog.showModal();
 }
 
 function recapReservationCard(r) {
@@ -113,7 +169,6 @@ function renderRecap() {
   $('recapNextMonth').disabled = recapMonth >= todayKey().slice(0, 7);
   const ready = recapDirectSeatIds instanceof Set;
   const { guest, reservation } = recapCounts(state.guests || [], state.reservations || [], recapMonth, ready ? recapDirectSeatIds : new Set());
-  recapLists = { guest: ready ? guest : {}, reservation };
 
   $('recapGuestTiles').innerHTML = recapDirectSeatIds === null
     ? '<div class="reservation-empty">Menghitung rekap tamu...</div>'
@@ -154,9 +209,7 @@ async function markReservationOutcome(id, status) {
   if (!confirm(reservation.code + ' · ' + reservation.name + ': tandai ' + (status === 'arrived' ? 'DATANG' : 'TIDAK DATANG') + '?')) return;
 
   recapOutcomeInFlight.add(id);
-  const button = typeof HTMLButtonElement !== 'undefined' && this instanceof HTMLButtonElement ? this : null;
-  const fromSheet = Boolean(button?.closest('#sheet'));
-  const restoreButton = beginGuestActionLoading(button);
+  const restoreButton = beginGuestActionLoading(typeof HTMLButtonElement !== 'undefined' && this instanceof HTMLButtonElement ? this : null);
   const previousStatus = reservation.status;
   reservation.status = status;
   try {
@@ -166,7 +219,6 @@ async function markReservationOutcome(id, status) {
       return;
     }
     renderAll();
-    if (fromSheet && $('sheet')?.classList.contains('show')) openRecapList(recapOpenListKey);
     toast(reservation.code + ' ditandai ' + reservationStatusLabel(status) + '.', 'success');
   } catch (error) {
     reservation.status = previousStatus;
