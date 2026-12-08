@@ -223,6 +223,8 @@
       if (offset + 500 >= res.total) break;
     }
     if (!ids.length) throw new Error('Tidak ada voucher aktif untuk dicetak.');
+    // Print holds every 300 dpi card in memory at once (~8 MB each); ZIP and PDF A4 already work in parts of 100.
+    if (purpose === 'print' && ids.length > 100) throw new Error('Cetak QR maksimal 100 voucher sekaligus. Untuk ' + ids.length + ' voucher pakai PDF A4.');
     const vouchers = [];
     for (let i = 0; i < ids.length; i += 500) vouchers.push(...await svc().reveal(ids.slice(i, i + 500), purpose, purpose === 'download' ? channel : null));
     return vouchers;
@@ -405,13 +407,14 @@
     box.style.top = e.qr_y_pct + '%';
     box.style.width = (e.qr_size_cm / e.w_cm * 100).toFixed(2) + '%';
   }
+  const stripK = () => S.editor.show_short_code ? 1.16 : 1; // the code strip under the QR is 16% of its size
   function bindDrag() {
     const stage = $('vcStage'), box = $('vcQrBox');
     if (!stage || !box) return;
     let start = null;
     box.addEventListener('pointerdown', ev => {
       const r = stage.getBoundingClientRect(), b = box.getBoundingClientRect();
-      start = { dx: ev.clientX - b.left, dy: ev.clientY - b.top, r, bw: b.width, bh: b.height };
+      start = { dx: ev.clientX - b.left, dy: ev.clientY - b.top, r, bw: b.width, bh: b.width * stripK() };
       box.setPointerCapture(ev.pointerId);
       ev.preventDefault();
     });
@@ -442,7 +445,7 @@
     handle.addEventListener('pointermove', ev => {
       if (!grab) return;
       const { r, left, top } = grab, e = S.editor;
-      const px = Math.min(Math.max(ev.clientX - left, ev.clientY - top), r.right - left, r.bottom - top);
+      const px = Math.min(Math.max(ev.clientX - left, ev.clientY - top), r.right - left, (r.bottom - top) / stripK());
       e.qr_size_cm = Math.round(Math.min(Math.max(px / r.width * e.w_cm, 2), 5) * 10) / 10;
       placeBox();
       $('vcS').value = e.qr_size_cm;
@@ -483,6 +486,9 @@
     if (!(n('w_cm') >= 3 && n('w_cm') <= 30 && n('h_cm') >= 3 && n('h_cm') <= 30)) { toast('Ukuran cetak harus 3–30 cm.', 'error'); return; }
     if (!(n('qr_size_cm') >= 2 && n('qr_size_cm') <= 5)) { toast('Ukuran QR harus 2–5 cm.', 'error'); return; }
     if (!(n('qr_x_pct') >= 0 && n('qr_x_pct') <= 100 && n('qr_y_pct') >= 0 && n('qr_y_pct') <= 100)) { toast('Posisi QR harus 0–100%.', 'error'); return; }
+    // The QR plus its code strip (as drawn by voucher-print.js) must fit the card; 0.1 allows the drag's rounding.
+    const qrH = n('qr_size_cm') * stripK();
+    if (n('qr_x_pct') + n('qr_size_cm') / n('w_cm') * 100 > 100.1 || n('qr_y_pct') + qrH / n('h_cm') * 100 > 100.1) { toast('QR keluar dari pinggir desain. Geser atau kecilkan QR dulu.', 'error'); return; }
     if (S.busy) return;
     S.busy = true;
     try {
@@ -566,13 +572,12 @@
       '<input id="vcCode" aria-label="8 karakter kode voucher" placeholder="7K3M9QX2" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="primary" type="submit">Cari</button></form>' +
       '<p class="vc-hint">Boleh ketik kode lengkap. Spasi, strip, huruf besar/kecil diabaikan.</p>');
     startCamera();
-    if (!P.cats) {
-      try {
-        P.cats = await svc().categories();
-        const b = $('vcPopup').querySelector('[data-vc="scan-prefix"] b');
-        if (b && !P.prefix) b.textContent = def()?.prefix || '—';
-      } catch (error) { P.cats = null; console.error(error); }
-    }
+    try {
+      P.cats = await svc().categories(); // fresh on every open: a category added later, or another outlet, shows up without a reload
+      if (!P.cats.some(c => c.prefix === P.prefix)) P.prefix = null;
+      const b = $('vcPopup').querySelector('[data-vc="scan-prefix"] b');
+      if (b) b.textContent = P.prefix || def()?.prefix || '—';
+    } catch (error) { console.error(error); } // keeps the last list; scanning a QR needs no prefix
   }
   async function choosePrefix() {
     const options = (P.cats || []).map(c => ({ value: c.prefix, label: c.prefix + ' · ' + c.name }));
@@ -895,6 +900,8 @@
     }
   });
   document.addEventListener('click', ev => { if (ev.target.id === 'vcPopupBackdrop') closePopup(); });
+  // Another outlet: drop choices that point at the old outlet's batches, categories and templates.
+  window.addEventListener('app:workspace-context-changed', () => Object.assign(S, { filters: {}, batchForm: null, selected: null, editor: null }));
 
   window.VoucherUI = { show, mountField, checkForm, afterSaved, closeReasonSheet, showGuestVoucher };
 })();
