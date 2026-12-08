@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
-const { crc32, withDpi, zip, cmToPx } = require('../assets/js/voucher-print.js');
+const { crc32, withDpi, zip, cmToPx, sheetLayout, pdf } = require('../assets/js/voucher-print.js');
 
 // A 1x1 PNG built by hand: signature + IHDR + IDAT + IEND.
 function tinyPng() {
@@ -45,4 +45,28 @@ test('zip stores files with names, sizes and a central directory', async () => {
 
 test('print size: 15 cm at 300 dpi', () => {
   assert.equal(cmToPx(15), 1772);
+});
+
+test('A4 layout picks the orientation that fits more vouchers, centred', () => {
+  const big = sheetLayout(15, 10);
+  assert.deepEqual([big.landscape, big.cols, big.rows], [false, 1, 2]);
+  assert.equal(big.x0, 3);
+  const card = sheetLayout(8.5, 5.1);
+  assert.deepEqual([card.cols * card.rows], [10]);
+  const wide = sheetLayout(25, 9);
+  assert.deepEqual([wide.landscape, wide.cols, wide.rows], [true, 1, 2]);
+  assert.throws(() => sheetLayout(30, 30), /lebih besar dari A4/);
+});
+
+test('pdf: every xref offset points at its object, one A4 page per image', async () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const buf = Buffer.from(await pdf([{ jpeg, w: 2480, h: 3508, landscape: false }, { jpeg, w: 3508, h: 2480, landscape: true }]).arrayBuffer());
+  const text = buf.toString('latin1');
+  assert.ok(text.startsWith('%PDF-1.4') && text.trimEnd().endsWith('%%EOF'));
+  const xref = Number(text.match(/startxref\n(\d+)/)[1]);
+  assert.equal(text.slice(xref, xref + 4), 'xref');
+  const rows = text.slice(xref).split('\n').slice(3, 11);
+  rows.forEach((row, i) => assert.equal(text.slice(Number(row.slice(0, 10)), Number(row.slice(0, 10)) + String(i + 1).length + 6), (i + 1) + ' 0 obj'));
+  assert.match(text, /\/Count 2/);
+  assert.match(text, /\/MediaBox \[0 0 841\.89 595\.28\]/);
 });
