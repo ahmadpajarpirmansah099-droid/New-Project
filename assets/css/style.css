@@ -13250,10 +13250,16 @@ html:has(#page-stock-opname.active .so-form) { scroll-padding-bottom: calc(110px
 .vc-notice.is-warn { border-left-color: #765315; }
 
 /* Status lights and chips. Light colours follow the PRD; the status word is always shown next to them. */
-.vc-light { display: inline-block; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #9a9ca6; box-shadow: 0 0 0 3px rgba(17,18,37,.05); }
-.vc-light.is-active { background: #16a34a; }
-.vc-light.is-bound { background: #e0a514; }
-.vc-light:is(.is-redeemed, .is-expired) { background: #9c2828; }
+/* Each light glows in its own colour and breathes softly; a cancelled voucher is a light that is off.
+   The halo is a gradient that only changes opacity and scale, so 50 rows stay cheap to animate. */
+.vc-light { --c: #9a9ca6; position: relative; display: inline-block; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.vc-light::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent) 0%, transparent 70%); animation: vc-breathe 2.6s ease-in-out infinite; pointer-events: none; }
+.vc-light.is-active { --c: #16a34a; }
+.vc-light.is-bound { --c: #e0a514; }
+.vc-light:is(.is-redeemed, .is-expired) { --c: #c0392b; }
+.vc-light.is-voided { box-shadow: 0 0 0 3px rgba(17,18,37,.05); }
+.vc-light.is-voided::after { display: none; }
+@keyframes vc-breathe { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
 .vc-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--ui-surface-soft); color: var(--ui-ink); font: 700 12px/1.5 var(--ui-font); white-space: nowrap; }
 .vc-chip.is-active { background: #e4f2e8; color: #2f6b45; }
 .vc-chip.is-bound { background: #f4f0d9; color: #765315; }
@@ -13356,11 +13362,37 @@ html:has(#page-stock-opname.active .so-form) { scroll-padding-bottom: calc(110px
 .vc-qr-handle::after { content: ''; position: absolute; inset: -10px; } /* bigger hit area for fingers */
 .vc-panel-head > .secondary { flex: 0 0 auto; white-space: nowrap; }
 .vc-head-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.vc-seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-surface-soft); }
-.vc-seg button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ui-muted); font: 700 13px/1 var(--ui-font); cursor: pointer; transition: background-color .18s ease, color .18s ease; }
-.vc-seg button[aria-pressed="true"] { background: var(--ui-lime); color: var(--ui-ink); }
+/* Aktif / Nonaktif: two equal halves and one lime pill that slides to the chosen half (data-on). */
+.vc-seg { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-surface-soft); }
+.vc-seg::before { content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 999px; background: var(--ui-lime); box-shadow: 0 1px 3px rgba(17,18,37,.12); transition: transform .34s cubic-bezier(.3,.8,.3,1.08); }
+.vc-seg[data-on="inactive"]::before { transform: translateX(100%); }
+.vc-seg button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ui-muted); font: 700 13px/1 var(--ui-font); cursor: pointer; transition: color .2s ease; }
+.vc-seg button[aria-pressed="true"] { color: var(--ui-ink); }
 .vc-seg button:focus-visible { outline: 2px solid var(--ui-olive); outline-offset: 1px; }
 .vc-actions.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Firmer edges on every button and picker of the voucher page and popup. */
+:is(#page-vouchers, #vcPopup) :is(.vc-select, .vc-actions button, .vc-tabs, .vc-seg, .vc-switch, .vc-check, .vc-template, .vc-drop) { border-color: #b3bba3; }
+:is(#page-vouchers, #vcPopup) :is(.vc-select, .vc-actions button) { border-width: 1.5px; }
+#page-vouchers :is(.so-head, .vc-panel-head, .vc-item) > .secondary { border: 1.5px solid #b3bba3; }
+:is(#page-vouchers, #vcPopup) .vc-actions .vc-danger { border-color: #dfb0b0; }
+
+/* Press: every button dips a little and springs back. */
+:is(#page-vouchers, #vcPopup) button:not(:disabled) { transition: transform .32s cubic-bezier(.34,1.56,.64,1), background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+:is(#page-vouchers, #vcPopup) button:not(:disabled):active { transform: scale(.95); transition-duration: .08s; transition-timing-function: ease-out; }
+#page-vouchers :is(.vc-row, .vc-template):not(:disabled):active { transform: scale(.985); } /* wide targets dip less */
+
+/* Tab and Aktif/Nonaktif changes slide the content in from the side; fresh list rows rise from below, one after another. */
+.vc-slide-next { animation: vc-slide-next .36s cubic-bezier(.2,.8,.3,1); }
+.vc-slide-prev { animation: vc-slide-prev .36s cubic-bezier(.2,.8,.3,1); }
+@keyframes vc-slide-next { from { opacity: 0; transform: translateX(28px); } }
+@keyframes vc-slide-prev { from { opacity: 0; transform: translateX(-28px); } }
+.vc-list.is-fresh > li { animation: vc-rise .42s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i, 0) * 24ms); }
+@keyframes vc-rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .vc-light::after, .vc-slide-next, .vc-slide-prev, .vc-list.is-fresh > li { animation: none; }
+  .vc-seg::before, :is(#page-vouchers, #vcPopup) button { transition: none; }
+}
 /* Finished batches fold into one bar; the chevron turns when it opens. */
 .vc-done { margin: 14px 0 0; }
 .vc-done > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: var(--ui-radius-control); background: var(--ui-surface-soft); color: var(--ui-ink); font: 700 13px/1.3 var(--ui-font); list-style: none; cursor: pointer; }

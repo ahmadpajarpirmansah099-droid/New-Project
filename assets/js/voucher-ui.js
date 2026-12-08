@@ -101,7 +101,7 @@
   function closeReasonSheet() { if (pendingReason) { pendingReason(null); pendingReason = null; } closeSheet(); }
 
   // ---------------------------------------------------------------- developer page state
-  const S = { tab: 'list', filters: { status: 'active' }, tplFilter: 'active', catFilter: 'active', rows: [], total: 0, cats: [], batches: [], templates: [], selected: null, batchForm: null, editor: null, busy: false };
+  const S = { tab: 'list', filters: {}, anim: null, rowsFresh: false, tplFilter: 'active', catFilter: 'active', rows: [], total: 0, cats: [], batches: [], templates: [], selected: null, batchForm: null, editor: null, busy: false };
   const page = () => $('page-vouchers');
   const TABS = [['list', 'Daftar'], ['batch', 'Batch'], ['template', 'Template'], ['category', 'Kategori']];
   const head = () => '<div class="so-head"><div><h1>QR Voucher</h1><p>' + h(window.AppAuth?.getContext()?.workspaceName || '') + ' · hanya developer</p></div></div>' +
@@ -125,7 +125,9 @@
   function render() {
     if (S.editor) { renderEditor(); return; }
     const body = { list: listHtml, batch: batchHtml, template: templatesHtml, category: categoriesHtml }[S.tab]();
-    page().innerHTML = head() + body;
+    page().innerHTML = head() + '<div class="vc-body' + (S.anim ? ' vc-slide-' + S.anim : '') + '">' + body + '</div>';
+    if (S.rowsFresh) page().querySelector('.vc-list')?.classList.add('is-fresh'); // rows rise in only after a fresh load, not on every redraw
+    S.anim = null; S.rowsFresh = false;
     hydrateImages(page());
   }
 
@@ -142,11 +144,12 @@
     const res = await svc().list(S.filters, more ? S.rows.length : 0);
     S.rows = more ? S.rows.concat(res.rows) : res.rows;
     S.total = res.total;
+    S.rowsFresh = !more;
   }
   function listHtml() {
     const f = S.filters;
     const cat = S.cats.find(c => c.id === f.category_id), batch = S.batches.find(b => b.id === f.batch_id);
-    const rows = S.rows.map(r => '<li><button class="vc-row" type="button" data-vc="open" data-id="' + r.id + '"' + (r.id === S.selected?.id ? ' aria-current="true"' : '') + '>' +
+    const rows = S.rows.map((r, i) => '<li style="--i:' + Math.min(i, 12) + '"><button class="vc-row" type="button" data-vc="open" data-id="' + r.id + '"' + (r.id === S.selected?.id ? ' aria-current="true"' : '') + '>' +
       '<span class="vc-light is-' + r.status + '" aria-hidden="true"></span><span class="vc-code vc-mono">' + h(r.code_hint) + '</span><span class="vc-cat">' + h(r.category) + '</span>' +
       '<span class="vc-state">' + STATUS[r.status] + '</span><span class="vc-until">s/d ' + fmtUntil(r.valid_until) + '</span><span class="vc-used">' + (r.used_at ? fmtAt(r.used_at) : '—') + '</span></button></li>').join('');
     const panel = '<section class="so-panel"><div class="vc-panel-head"><h2>Daftar voucher</h2><small>' + S.total + ' voucher</small></div>' +
@@ -200,6 +203,7 @@
   async function refreshAfterChange(id, message) {
     toast(message);
     await loadList();
+    S.rowsFresh = false; // same list after an edit, so no rise-in
     S.batches = await svc().batches();
     if (id) S.selected = await svc().detail(id);
     render();
@@ -306,7 +310,7 @@
   // ---------------------------------------------------------------- categories
   // Aktif / Nonaktif buttons beside a panel title; key is the S field that holds the choice.
   const ACTIVE_FILTER = { active: 'Aktif', inactive: 'Nonaktif' };
-  const statusSeg = (key, label) => '<div class="vc-seg" role="group" aria-label="' + label + '">' + Object.entries(ACTIVE_FILTER).map(([v, text]) =>
+  const statusSeg = (key, label) => '<div class="vc-seg" role="group" aria-label="' + label + '" data-k="' + key + '" data-on="' + S[key] + '">' + Object.entries(ACTIVE_FILTER).map(([v, text]) =>
     '<button type="button" data-vc="seg" data-k="' + key + '" data-v="' + v + '" aria-pressed="' + (S[key] === v) + '">' + text + '</button>').join('') + '</div>';
   function categoriesHtml() {
     const used = id => S.batches.filter(b => b.category_id === id);
@@ -760,7 +764,7 @@
     if (!t || t.disabled) return;
     const act = t.dataset.vc, id = t.dataset.id;
     switch (act) {
-      case 'tab': S.tab = t.dataset.v; S.selected = null; if (S.tab === 'list') { try { await loadList(); } catch (error) { fail(error); } } render(); break;
+      case 'tab': if (S.tab === t.dataset.v) break; S.anim = TABS.findIndex(x => x[0] === t.dataset.v) > TABS.findIndex(x => x[0] === S.tab) ? 'next' : 'prev'; S.tab = t.dataset.v; S.selected = null; if (S.tab === 'list') { try { await loadList(); } catch (error) { fail(error); } } render(); break;
       case 'open': openDetail(id); break;
       case 'more': try { await loadList(true); render(); } catch (error) { fail(error); } break;
       case 'filter': {
@@ -831,7 +835,20 @@
       case 'cat-save': saveCategory(id); break;
       case 'tpl-open': openEditor(id); break;
       case 'tpl-back': S.editor = null; render(); break;
-      case 'seg': S[t.dataset.k] = t.dataset.v; render(); break;
+      case 'seg': {
+        const k = t.dataset.k, v = t.dataset.v, seg = t.closest('.vc-seg');
+        if (S[k] === v) break;
+        S[k] = v;
+        seg.dataset.on = v; // the pill slides on the live element
+        seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === t));
+        // Swap only what sits under the panel head, so the title, pill and other images never redraw.
+        const panel = seg.closest('.so-panel'), next = document.createElement('div');
+        next.innerHTML = (k === 'tplFilter' ? templatesHtml : categoriesHtml)();
+        [...panel.children].slice(1).forEach(el => el.remove());
+        [...next.firstElementChild.children].slice(1).forEach(el => { el.classList.add('vc-slide-' + (v === 'inactive' ? 'next' : 'prev')); panel.append(el); });
+        hydrateImages(panel);
+        break;
+      }
       case 'tpl-file': $('vcTplFile')?.click(); break;
       case 'tpl-save': saveTemplate(); break;
       case 'tpl-delete': confirmDeleteTemplate(); break;
