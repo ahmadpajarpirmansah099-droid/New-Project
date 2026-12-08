@@ -2039,6 +2039,71 @@ button.history-date {
   margin-bottom:18px;
 }
 
+.recap-trend {
+  margin:13px 0 19px;
+  padding:18px;
+  border:1px solid var(--line);
+  border-radius:20px;
+  background:#fff;
+  box-shadow:0 9px 24px rgba(20,35,63,.14);
+}
+
+.recap-trend .dashboard-trend-head {
+  flex-wrap:wrap;
+  margin-bottom:14px;
+}
+
+.recap-trend .dashboard-trend-toggle button {
+  min-width:0;
+}
+
+.recap-trend-stats {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;
+  margin-bottom:14px;
+}
+
+.recap-trend-stats div {
+  padding:10px 12px;
+  border-radius:14px;
+  background:#f6f7f1;
+}
+
+.recap-trend-stats small {
+  display:block;
+  color:var(--muted);
+  font-size:11px;
+  font-weight:700;
+}
+
+.recap-trend-stats b {
+  font:800 20px Manrope,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+
+.recap-trend .dashboard-trend-chart {
+  grid-template-columns:repeat(var(--recap-cols),minmax(0,1fr));
+}
+
+.recap-trend-axis {
+  margin:6px 0 0;
+  color:var(--muted);
+  font-size:11px;
+  text-align:center;
+}
+
+@media (max-width: 899px) {
+  .recap-trend { padding:14px; }
+  .recap-trend-stats { gap:6px; }
+  .recap-trend-stats div { padding:8px 9px; }
+  .recap-trend-stats b { font-size:15px; }
+  .recap-trend .dashboard-trend-chart { gap:3px; min-height:200px; }
+  .recap-trend .dashboard-trend-column { height:190px; }
+  .recap-trend .dashboard-trend-value { font-size:9px; }
+  .recap-trend .dashboard-trend-day { font-size:9px; }
+}
+
 .recap-day-count {
   font-size:12px;
   font-weight:700;
@@ -8741,6 +8806,8 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
     background: #fff;
     box-shadow: 0 9px 24px rgba(20,35,63,.14);
   }
+}
+/* Trend chart pieces at every width: the dashboard card hides itself on mobile, the Rekap Bulanan chart does not. */
   .dashboard-trend-head {
     display: flex;
     align-items: center;
@@ -8846,14 +8913,12 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-}
 @media (max-width: 899px) {
   #page-dashboard > .dashboard-trend-card { display: none !important; }
 }
 
 
-/* DESKTOP — liquid lime feedback and hover response for the monthly guest trend. */
-@media (min-width: 900px) {
+/* Liquid lime feedback and hover response for the trend charts (dashboard and Rekap Bulanan). */
   .dashboard-trend-toggle button {
     position: relative;
     overflow: hidden;
@@ -8943,7 +9008,6 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
       font-weight: 800;
     }
   }
-}
 
 @keyframes dashboard-trend-drop {
   0% { transform: scale(.94, 1.06); }

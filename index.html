@@ -160,14 +160,27 @@
         </div>
       </div>
     </div>
-    <div id="recapAskWrap" hidden>
-      <div class="section-head"><h2>Perlu dijawab: sudah datang atau tidak datang?</h2></div>
-      <div class="reservation-list" id="recapAskList"></div>
-    </div>
+    <section class="recap-trend" aria-label="Grafik tamu menunggu">
+      <div class="dashboard-trend-head">
+        <div><span class="eyebrow">TERCATAT MENUNGGU</span><h2>Grafik tamu menunggu</h2></div>
+        <div class="dashboard-trend-toggle" id="recapChartToggle" role="group" aria-label="Data grafik">
+          <button type="button" class="active" data-app-action="setRecapChartMode" data-app-value="guests" aria-pressed="true">Tamu</button>
+          <button type="button" data-app-action="setRecapChartMode" data-app-value="pack" aria-pressed="false">Pack</button>
+          <button type="button" data-app-action="setRecapChartMode" data-app-value="wait" aria-pressed="false">Lama tunggu</button>
+        </div>
+      </div>
+      <div class="recap-trend-stats" id="recapChartStats"></div>
+      <div class="dashboard-trend-chart" id="recapChart" aria-live="polite"></div>
+      <p class="recap-trend-axis" id="recapChartAxis"></p>
+    </section>
     <div class="section-head"><h2>Tamu</h2></div>
     <div class="metrics recap-metrics" id="recapGuestTiles" aria-live="polite"></div>
     <div class="section-head"><h2>Reservasi</h2></div>
     <div class="metrics recap-metrics" id="recapReservationTiles"></div>
+    <div id="recapAskWrap" hidden>
+      <div class="section-head"><h2>Perlu dijawab: sudah datang atau tidak datang?</h2></div>
+      <div class="reservation-list" id="recapAskList"></div>
+    </div>
   </section>
   <section class="page" id="page-recap-list">
     <button class="page-back" type="button" data-action="go" data-action-args='["recap"]' aria-label="Kembali ke Rekap Bulanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h12"/></svg><span>Rekap Bulanan</span></button>

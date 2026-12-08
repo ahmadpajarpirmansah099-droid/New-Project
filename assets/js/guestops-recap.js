@@ -34,6 +34,77 @@ function recapCounts(guests, reservations, month, directSeatIds, today = todayKe
   return { guest, reservation };
 }
 
+let recapChartMode = 'guests'; // guests | pack | wait
+
+// Waiting-list guests as chart data: per sign-up hour 06–23 (WIB), and the wait of those who got seated in 10-minute steps.
+function recapWaitChart(wlGuests) {
+  const jakartaHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hourCycle: 'h23' });
+  const hours = Array.from({ length: 18 }, (_, i) => ({ hour: i + 6, guests: 0, pack: 0 }));
+  const waits = Array.from({ length: 13 }, (_, i) => ({ from: i * 10, guests: 0 })); // last step is 120+ minutes
+  let pack = 0, waitTotal = 0, seated = 0;
+  wlGuests.forEach(g => {
+    pack += Number(g.pack || 0);
+    const slot = hours[Number(jakartaHour.format(new Date(g.created))) - 6];
+    if (slot) { slot.guests++; slot.pack += Number(g.pack || 0); }
+    // resolved is the seating time for guests who got seated; cancelled and auto-closed guests stay out.
+    if (['seated', 'done'].includes(g.status) && g.resolved > g.created) {
+      const minutes = (g.resolved - g.created) / 60000;
+      waits[Math.min(12, Math.floor(minutes / 10))].guests++;
+      waitTotal += minutes;
+      seated++;
+    }
+  });
+  return { hours, waits, pack, seated, avgMinutes: seated ? waitTotal / seated : null };
+}
+
+function setRecapChartMode(mode) {
+  if (!['guests', 'pack', 'wait'].includes(mode) || mode === recapChartMode) return;
+  recapChartMode = mode;
+  renderRecap();
+}
+
+function renderRecapChart(wlGuests) {
+  const chart = $('recapChart');
+  if (!chart) return;
+  document.querySelectorAll('#recapChartToggle button').forEach(button => {
+    const active = button.dataset.appValue === recapChartMode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  if (!wlGuests) {
+    $('recapChartStats').innerHTML = '';
+    $('recapChartAxis').textContent = '';
+    chart.innerHTML = '<div class="reservation-empty">' + (recapDirectSeatIds === false ? 'Grafik belum bisa dimuat.' : 'Menghitung grafik...') + '</div>';
+    return;
+  }
+  const data = recapWaitChart(wlGuests);
+  const stat = (label, value) => '<div><small>' + label + '</small><b>' + esc(value) + '</b></div>';
+  $('recapChartStats').innerHTML = stat('Tamu', wlGuests.length) + stat('Pack', data.pack) +
+    stat('Rata-rata tunggu', data.avgMinutes == null ? '—' : fmtElapsed(data.avgMinutes * 60000));
+  const hh = hour => String(hour).padStart(2, '0');
+  const items = recapChartMode === 'wait'
+    ? data.waits.map(w => ({ value: w.guests, label: w.from === 120 ? '120+' : String(w.from),
+        title: (w.from === 120 ? '120 menit lebih' : w.from + '–' + (w.from + 10) + ' menit') + ' · ' + w.guests + ' tamu' }))
+    : data.hours.map(h => {
+        const value = recapChartMode === 'pack' ? h.pack : h.guests;
+        return { value, label: hh(h.hour), title: hh(h.hour) + ':00–' + hh(h.hour) + ':59 · ' + value + (recapChartMode === 'pack' ? ' pack' : ' tamu') };
+      });
+  const axisMax = Math.ceil(Math.max(1, ...items.map(item => item.value)) / 4) * 4;
+  chart.style.setProperty('--recap-cols', items.length);
+  chart.innerHTML = '<div class="dashboard-trend-gridlines" aria-hidden="true">' +
+      [25, 50, 75, 100].map(bottom => '<span class="dashboard-trend-gridline" style="bottom:' + bottom + '%"></span>').join('') + '</div>' +
+    items.map(item => {
+      const height = item.value ? Math.max(2, Math.round((item.value / axisMax) * 100)) : 0;
+      return '<div class="dashboard-trend-column" tabindex="0" role="img" aria-label="' + esc(item.title) + '" title="' + esc(item.title) + '">' +
+        '<b class="dashboard-trend-value">' + item.value + '</b>' +
+        '<div class="dashboard-trend-track"><i class="dashboard-trend-bar" style="height:' + height + '%"></i></div>' +
+        '<small class="dashboard-trend-day">' + item.label + '</small></div>';
+    }).join('');
+  $('recapChartAxis').textContent = recapChartMode === 'wait'
+    ? 'Lama menunggu sampai duduk, per 10 menit (' + data.seated + ' tamu duduk)'
+    : 'Jam daftar menunggu, 06:00–23:59 WIB';
+}
+
 let recapOpenListKey = '';
 const recapListTitles = {
   'guest:wl': 'Tercatat menunggu', 'guest:direct': 'Langsung duduk', 'guest:reservation': 'Tamu dari reservasi', 'guest:cancelled': 'Tamu batal',
@@ -169,6 +240,7 @@ function renderRecap() {
   $('recapNextMonth').disabled = recapMonth >= todayKey().slice(0, 7);
   const ready = recapDirectSeatIds instanceof Set;
   const { guest, reservation } = recapCounts(state.guests || [], state.reservations || [], recapMonth, ready ? recapDirectSeatIds : new Set());
+  renderRecapChart(ready ? guest.wl : null);
 
   $('recapGuestTiles').innerHTML = recapDirectSeatIds === null
     ? '<div class="reservation-empty">Menghitung rekap tamu...</div>'
