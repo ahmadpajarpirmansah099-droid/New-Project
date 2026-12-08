@@ -561,6 +561,7 @@ function initAppSelectObserver() {
 }
 
 function openSheet(content) {
+  $('sheet').classList.remove('operational-modal');
   $('sheetContent').innerHTML = content;
   initAppSelectObserver();
   enhanceAppSelects($('sheetContent'));
