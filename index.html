@@ -169,6 +169,18 @@
     <div class="section-head"><h2>Reservasi</h2></div>
     <div class="metrics recap-metrics" id="recapReservationTiles"></div>
   </section>
+  <section class="page" id="page-recap-list">
+    <button class="page-back" type="button" data-action="go" data-action-args='["recap"]' aria-label="Kembali ke Rekap Bulanan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h12"/></svg><span>Rekap Bulanan</span></button>
+    <div class="operational-page-head">
+      <div class="operational-page-heading"><div class="page-title" id="recapListTitle"></div><p class="page-sub" id="recapListSub"></p></div>
+      <button class="history-date" type="button" id="recapDayTrigger" data-action="openRecapDayPicker" aria-label="Pilih tanggal">
+        <span class="history-date-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
+        <span class="history-date-copy"><small>Tanggal</small><strong id="recapDayLabel">Semua tanggal</strong></span>
+        <svg class="history-date-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </button>
+    </div>
+    <div id="recapListBody"></div>
+  </section>
   <section class="page" id="page-settings">
     <div class="page-title">Pengaturan</div><p class="page-sub">Informasi outlet dan preferensi operasional.</p>
     <div class="settings-card">

@@ -2032,7 +2032,17 @@ button.history-date {
 
 @media (min-width: 900px) {
   .recap-metrics { grid-template-columns:repeat(4,1fr); }
-  .recap-sheet-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+  .recap-day-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+}
+
+.recap-day-list {
+  margin-bottom:18px;
+}
+
+.recap-day-count {
+  font-size:12px;
+  font-weight:700;
+  color:var(--muted);
 }
 
 .reservation-actions {

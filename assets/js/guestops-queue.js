@@ -384,6 +384,7 @@ function renderAll() {
   if ($('page-history')?.classList.contains('active')) renderHistory();
   if ($('page-reservations')?.classList.contains('active')) renderReservations();
   if ($('page-recap')?.classList.contains('active')) renderRecap();
+  if ($('page-recap-list')?.classList.contains('active')) renderRecapList();
 }
 function setFilter(f){activeFilter=f;document.querySelectorAll('#queueFilters .filter').forEach(b=>b.classList.toggle('active',b.dataset.filter===f));renderQueue()}
 function openDashboardStatus(status){
