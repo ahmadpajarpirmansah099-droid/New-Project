@@ -101,7 +101,7 @@
   function closeReasonSheet() { if (pendingReason) { pendingReason(null); pendingReason = null; } closeSheet(); }
 
   // ---------------------------------------------------------------- developer page state
-  const S = { tab: 'list', filters: {}, rows: [], total: 0, cats: [], batches: [], templates: [], selected: null, batchForm: null, editor: null, busy: false };
+  const S = { tab: 'list', filters: { status: 'active' }, rows: [], total: 0, cats: [], batches: [], templates: [], selected: null, batchForm: null, editor: null, busy: false };
   const page = () => $('page-vouchers');
   const TABS = [['list', 'Daftar'], ['batch', 'Batch'], ['template', 'Template'], ['category', 'Kategori']];
   const head = () => '<div class="so-head"><div><h1>QR Voucher</h1><p>' + h(window.AppAuth?.getContext()?.workspaceName || '') + ' · hanya developer</p></div></div>' +
@@ -338,7 +338,7 @@
   }
   async function openEditor(id) {
     const t = S.templates.find(x => x.id === id), v = t?.latest;
-    S.editor = v ? { template_id: t.id, name: t.name, is_active: t.is_active, version_no: v.version_no, image_path: v.image_path, w_px: v.image_width_px, h_px: v.image_height_px, w_cm: Number(v.print_width_cm), h_cm: Number(v.print_height_cm), qr_x_pct: Number(v.qr_x_pct), qr_y_pct: Number(v.qr_y_pct), qr_size_cm: Number(v.qr_size_cm), show_short_code: v.show_short_code, url: '' }
+    S.editor = v ? { template_id: t.id, name: t.name, is_active: t.is_active, version_no: v.version_no, image_path: v.image_path, w_px: v.image_width_px, h_px: v.image_height_px, w_cm: Number(v.print_width_cm), h_cm: Number(v.print_height_cm), qr_x_pct: Number(v.qr_x_pct), qr_y_pct: Number(v.qr_y_pct), qr_size_cm: Number(v.qr_size_cm), show_short_code: v.show_short_code, used: Boolean(t.used), url: '' }
       : { template_id: null, name: '', is_active: true, version_no: 0, image_path: '', w_px: 0, h_px: 0, w_cm: 15, h_cm: 10, qr_x_pct: 70, qr_y_pct: 30, qr_size_cm: 2.5, show_short_code: true, url: '' };
     try {
       if (S.editor.image_path) S.editor.url = await svc().templateImageUrl(S.editor.image_path);
@@ -372,6 +372,7 @@
       '<div class="vc-two">' + num('vcX', 'Jarak dari kiri (%)', 'qr_x_pct') + num('vcY', 'Jarak dari atas (%)', 'qr_y_pct') + '</div>' + num('vcS', 'Ukuran QR (2–5 cm)', 'qr_size_cm') +
       '<label class="vc-check"><input type="checkbox" data-vc-input="ed-code"' + (e.show_short_code ? ' checked' : '') + '><span><b>Tampilkan kode pendek di bawah QR</b><small>Ukuran dan huruf diatur sistem.</small></span></label>' +
       (e.template_id ? '<label class="vc-check"><input type="checkbox" data-vc-input="ed-active"' + (e.is_active ? ' checked' : '') + '><span><b>Aktif</b><small>Template nonaktif tidak muncul saat membuat batch baru.</small></span></label>' : '') +
+      (e.template_id ? (e.used ? '<p class="vc-hint">Template ini sudah dipakai batch, jadi hanya bisa dinonaktifkan.</p>' : '<button class="vc-template-delete" type="button" data-vc="tpl-delete">Hapus template</button>') : '') +
       '<div class="sheet-actions"><button class="secondary" type="button" data-vc="tpl-back">Batal</button><button class="primary" type="button" data-vc="tpl-save">Simpan versi ' + (e.version_no + 1) + '</button></div></section></div>';
     bindDrag();
   }
@@ -415,6 +416,20 @@
     try { await img.decode(); } catch { toast('Gambar tidak bisa dibaca.', 'error'); return; }
     Object.assign(S.editor, { file, url, image_path: '', w_px: img.naturalWidth, h_px: img.naturalHeight, h_cm: Math.round(S.editor.w_cm * img.naturalHeight / img.naturalWidth * 10) / 10 });
     renderEditor();
+  }
+  function confirmDeleteTemplate() {
+    openSheet('<div class="sheet-head"><h2>Hapus template?</h2>' + closeBtn + '</div><p class="vc-lead">' + h(S.editor.name) + ' dihapus permanen. Gambarnya tetap tersimpan di penyimpanan, tapi tidak bisa dipakai lagi.</p>' +
+      '<div class="sheet-actions"><button type="button" class="secondary" data-vc="sheet-close">Batal</button><button type="button" class="primary vc-danger" data-vc="tpl-delete-ok">Hapus</button></div>');
+  }
+  async function deleteTemplate() {
+    try {
+      await svc().deleteTemplate(S.editor.template_id);
+      closeSheet();
+      S.editor = null;
+      S.templates = await svc().templates();
+      render();
+      toast('Template dihapus');
+    } catch (error) { fail(error, 'Template gagal dihapus.'); }
   }
   async function saveTemplate() {
     const e = S.editor;
@@ -775,6 +790,8 @@
       case 'tpl-back': S.editor = null; render(); break;
       case 'tpl-file': $('vcTplFile')?.click(); break;
       case 'tpl-save': saveTemplate(); break;
+      case 'tpl-delete': confirmDeleteTemplate(); break;
+      case 'tpl-delete-ok': deleteTemplate(); break;
       case 'sheet-close': closeReasonSheet(); break;
       case 'scan': openScan(); break;
       case 'scan-prefix': choosePrefix(); break;

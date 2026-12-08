@@ -55,6 +55,8 @@ DECLARE
   key uuid;
   n integer;
   b public.voucher_batches;
+  tpl_a uuid;
+  tpl_b uuid;
 BEGIN
   -- ------------------------------------------------ fixtures (as postgres)
   INSERT INTO auth.users (id) VALUES (dev), (svc), (svc_bar), (adm), (svc_b);
@@ -99,6 +101,23 @@ BEGIN
   PERFORM pg_temp.expect((res->>'created')::boolean AND (res->>'quantity')::int = 6, 'batch created');
   res := public.voucher_batch_create(ws, cat, ver, 6, now() - interval '1 hour', now() + interval '1 day', key);
   PERFORM pg_temp.expect(NOT (res->>'created')::boolean AND (res->>'batch_id')::uuid = batch, 'same key returns the same batch');
+
+  -- ------------------------------------------------ template delete: unused goes, used stays
+  tpl_a := (public.voucher_template_version(ver)->>'template_id')::uuid;
+  tpl_b := (public.voucher_template_save(ws, NULL, 'Template B', ws || '/b.png', 1000, 600, 8.5, 5.1, 70, 30, 2.5, true)->'template'->>'id')::uuid;
+  PERFORM public.voucher_template_delete(ws, tpl_b);
+  PERFORM pg_temp.expect(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.voucher_templates_list(ws)) AS t WHERE (t->>'id')::uuid = tpl_b), 'unused template deleted');
+  BEGIN
+    PERFORM public.voucher_template_delete(ws, tpl_a);
+    RAISE EXCEPTION 'FAILED: template used by a batch was deleted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  PERFORM pg_temp.expect(EXISTS (SELECT 1 FROM jsonb_array_elements(public.voucher_templates_list(ws)) AS t WHERE (t->>'id')::uuid = tpl_a), 'used template kept');
+  BEGIN
+    PERFORM public.voucher_template_delete(ws_b, tpl_a);
+    RAISE EXCEPTION 'FAILED: template deleted from another outlet';
+  EXCEPTION WHEN no_data_found THEN NULL;
+  END;
 
   BEGIN
     PERFORM public.voucher_category_save(ws, cat, 'Promo Lebaran', 'ABC', true, false);
