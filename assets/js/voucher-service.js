@@ -37,6 +37,7 @@
       p_qr_x_pct: t.qr_x_pct, p_qr_y_pct: t.qr_y_pct, p_qr_size_cm: t.qr_size_cm, p_show_short_code: t.show_short_code
     }),
     setTemplateActive: (id, active) => rpc('voucher_template_set_active', { p_template_id: id, p_is_active: active }),
+    deleteTemplate: id => rpc('voucher_template_delete', { p_workspace_id: ws(), p_template_id: id }),
     batches: () => rpc('voucher_batches_list', { p_workspace_id: ws() }),
     createBatch: (b, key) => rpc('voucher_batch_create', {
       p_workspace_id: ws(), p_category_id: b.category_id, p_template_version_id: b.template_version_id,
