@@ -152,7 +152,7 @@
     const panel = '<section class="so-panel"><div class="vc-panel-head"><h2>Daftar voucher</h2><small>' + S.total + ' voucher</small></div>' +
       '<div class="vc-filters">' + select('Status', f.status ? STATUS[f.status] : 'Semua', 'data-vc="filter" data-v="status"') +
       select('Kategori', cat ? cat.name : 'Semua', 'data-vc="filter" data-v="category_id"') + select('Batch', batch ? batchLabel(batch) : 'Semua', 'data-vc="filter" data-v="batch_id"') + '</div>' +
-      '<div class="vc-actions"><button type="button" data-vc="print-list">Cetak QR</button><button type="button" data-vc="zip-list">Unduh ZIP</button></div>' +
+      '<div class="vc-actions is-3"><button type="button" data-vc="print-list">Cetak QR</button><button type="button" data-vc="zip-list">Unduh ZIP</button><button type="button" data-vc="a4-list">PDF A4</button></div>' +
       (S.rows.length ? '<div class="vc-list-head" aria-hidden="true"><span></span><span>Kode</span><span>Kategori</span><span>Status</span><span>Berlaku</span><span>Dipakai</span></div><ul class="vc-list">' + rows + '</ul>'
         : '<p class="vc-hint">Belum ada voucher' + (f.status || f.category_id || f.batch_id ? ' untuk filter ini.' : '. Buat batch dulu di tab Batch.') + '</p>') +
       (S.rows.length < S.total ? '<button class="secondary vc-more" type="button" data-vc="more">Muat 50 lagi</button>' : '') + '</section>';
@@ -211,7 +211,7 @@
     return v;
   }
   // All printable (active or bound) voucher ids for a filter, revealed in chunks of 500.
-  async function revealFiltered(filters, purpose) {
+  async function revealFiltered(filters, purpose, channel) {
     const ids = [];
     for (let offset = 0; ; offset += 500) {
       const res = await svc().list(filters, offset, 500);
@@ -220,7 +220,7 @@
     }
     if (!ids.length) throw new Error('Tidak ada voucher aktif untuk dicetak.');
     const vouchers = [];
-    for (let i = 0; i < ids.length; i += 500) vouchers.push(...await svc().reveal(ids.slice(i, i + 500), purpose, purpose === 'download' ? 'zip' : null));
+    for (let i = 0; i < ids.length; i += 500) vouchers.push(...await svc().reveal(ids.slice(i, i + 500), purpose, purpose === 'download' ? channel : null));
     return vouchers;
   }
   async function output(kind, filters, name) {
@@ -228,9 +228,9 @@
     S.busy = true;
     const progress = (n, total) => toast('Menyiapkan voucher ' + n + '/' + total + '…');
     try {
-      const vouchers = await revealFiltered(filters, kind === 'print' ? 'print' : 'download');
+      const vouchers = await revealFiltered(filters, kind === 'print' ? 'print' : 'download', kind === 'a4' ? 'pdf' : 'zip');
       if (kind === 'print') await out().print(vouchers, progress);
-      else { await out().downloadZip(vouchers, name, progress); toast(vouchers.length + ' voucher diunduh'); }
+      else { await out()[kind === 'a4' ? 'downloadA4' : 'downloadZip'](vouchers, name, progress); toast(vouchers.length + ' voucher diunduh'); }
     } catch (error) { fail(error, 'Voucher gagal disiapkan.'); }
     finally { S.busy = false; }
   }
@@ -270,7 +270,7 @@
     const tags = ['active', 'bound', 'redeemed', 'expired', 'voided'].filter(s => counts[s]).map(s => chip(s, counts[s] + ' ' + STATUS[s].toLowerCase())).join('');
     return '<div class="vc-item"><div><h3>' + h(b.category) + ' · ' + b.quantity + ' voucher</h3><p>Dibuat ' + fmtDay(b.created_at) + ' · berlaku ' + fmtRange(b.valid_from, b.valid_until) + (tpl ? ' · template ' + h(tpl.name) : '') + '</p></div>' +
       (batchLive(b) ? '<span class="vc-chip is-active">Berjalan</span>' : '<span class="vc-chip">Selesai</span>') + '<div class="vc-tags">' + tags + '</div>' +
-      (batchLive(b) ? '<div class="vc-actions"><button type="button" data-vc="print-batch" data-id="' + b.id + '">Cetak QR</button><button type="button" data-vc="zip-batch" data-id="' + b.id + '">Unduh ZIP</button><button type="button" class="vc-danger" data-vc="void-batch" data-id="' + b.id + '">Batalkan batch…</button></div>' : '') + '</div>';
+      (batchLive(b) ? '<div class="vc-actions"><button type="button" data-vc="print-batch" data-id="' + b.id + '">Cetak QR</button><button type="button" data-vc="zip-batch" data-id="' + b.id + '">Unduh ZIP</button><button type="button" data-vc="a4-batch" data-id="' + b.id + '">PDF A4</button><button type="button" class="vc-danger vc-wide" data-vc="void-batch" data-id="' + b.id + '">Batalkan batch…</button></div>' : '') + '</div>';
   }
   async function createBatch() {
     const f = S.batchForm, qty = Number(f.quantity);
@@ -749,6 +749,8 @@
       case 'zip-list': output('zip', S.filters, 'voucher-' + todayKey()); break;
       case 'print-batch': output('print', { batch_id: id }); break;
       case 'zip-batch': output('zip', { batch_id: id }, 'voucher-batch-' + todayKey()); break;
+      case 'a4-list': output('a4', S.filters, 'voucher-a4-' + todayKey()); break;
+      case 'a4-batch': output('a4', { batch_id: id }, 'voucher-batch-a4-' + todayKey()); break;
       case 'png': case 'share':
         try {
           const v = await revealOne(id, act === 'png' ? 'download' : 'share', act === 'png' ? 'png' : 'share');

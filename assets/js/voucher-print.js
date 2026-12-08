@@ -69,6 +69,38 @@
     return new Blob([...parts, ...central, end], { type: 'application/zip' });
   }
 
+  // A4 layout for one voucher size: the page orientation that fits more vouchers, grid centred, no gap (one cut between cards).
+  const A4 = [21, 29.7], MARGIN = 0.8;
+  function sheetLayout(w, h) {
+    const fit = ([pw, ph]) => ({ pw, ph, cols: Math.floor((pw - 2 * MARGIN) / w + 1e-9), rows: Math.floor((ph - 2 * MARGIN) / h + 1e-9) });
+    const portrait = fit(A4), landscape = fit([A4[1], A4[0]]);
+    const L = landscape.cols * landscape.rows > portrait.cols * portrait.rows ? { ...landscape, landscape: true } : { ...portrait, landscape: false };
+    if (!L.cols || !L.rows) throw new Error('Ukuran voucher lebih besar dari A4.');
+    return { ...L, w, h, x0: (L.pw - L.cols * w) / 2, y0: (L.ph - L.rows * h) / 2 };
+  }
+
+  // pages: [{ jpeg: Uint8Array, w, h, landscape }]. One full-page JPEG per A4 page.
+  function pdf(pages) {
+    const enc = new TextEncoder(), parts = [], offsets = [];
+    let size = 0;
+    const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); size += b.length; };
+    const obj = (n, body) => { offsets[n] = size; put(n + ' 0 obj\n'); body(); put('\nendobj\n'); };
+    put('%PDF-1.4\n');
+    obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2, () => put('<< /Type /Pages /Kids [' + pages.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>'));
+    pages.forEach((p, i) => {
+      const n = 3 + i * 3, [W, H] = p.landscape ? [841.89, 595.28] : [595.28, 841.89];
+      const draw = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
+      obj(n, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + (n + 2) + ' 0 R >> >> /Contents ' + (n + 1) + ' 0 R >>'));
+      obj(n + 1, () => put('<< /Length ' + draw.length + ' >>\nstream\n' + draw + '\nendstream'));
+      obj(n + 2, () => { put('<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpeg.length + ' >>\nstream\n'); put(p.jpeg); put('\nendstream'); });
+    });
+    const xref = size, count = 3 + pages.length * 3;
+    put('xref\n0 ' + count + '\n0000000000 65535 f \n' + offsets.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+      'trailer\n<< /Size ' + count + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+
   // ---------------------------------------------------------------- browser-only below
   let qrLib = null;
   function loadQrLib() {
@@ -111,6 +143,13 @@
   }
 
   async function render(voucher) {
+    const { canvas, t } = await drawVoucher(voucher);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const bytes = withDpi(new Uint8Array(await blob.arrayBuffer()));
+    return { bytes, widthCm: t.print_width_cm, heightCm: t.print_height_cm };
+  }
+
+  async function drawVoucher(voucher) {
     await loadQrLib();
     const { version: t, img } = await template(voucher.template_version_id);
     const W = cmToPx(t.print_width_cm), H = cmToPx(t.print_height_cm);
@@ -131,9 +170,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(voucher.short_code, left + size / 2, top + size + strip / 2, size * 0.94);
     }
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-    const bytes = withDpi(new Uint8Array(await blob.arrayBuffer()));
-    return { bytes, widthCm: t.print_width_cm, heightCm: t.print_height_cm };
+    return { canvas, t };
   }
 
   const fileName = v => v.short_code + '.png';
@@ -173,6 +210,49 @@
     }
   }
 
+  function newSheet(L, key) {
+    const canvas = document.createElement('canvas');
+    canvas.width = cmToPx(L.pw);
+    canvas.height = cmToPx(L.ph);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(cmToPx(x1), cmToPx(y1)); ctx.lineTo(cmToPx(x2), cmToPx(y2)); ctx.stroke(); };
+    const right = L.x0 + L.cols * L.w, bottom = L.y0 + L.rows * L.h;
+    for (let c = 0; c <= L.cols; c++) { const x = L.x0 + c * L.w; line(x, L.y0 - 0.6, x, L.y0 - 0.1); line(x, bottom + 0.1, x, bottom + 0.6); } // crop marks in the margin
+    for (let r = 0; r <= L.rows; r++) { const y = L.y0 + r * L.h; line(L.x0 - 0.6, y, L.x0 - 0.1, y); line(right + 0.1, y, right + 0.6, y); }
+    return { canvas, ctx, L, key, n: 0 };
+  }
+  async function sheetPage(s) {
+    const blob = await new Promise(resolve => s.canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    return { jpeg: new Uint8Array(await blob.arrayBuffer()), w: s.canvas.width, h: s.canvas.height, landscape: s.L.landscape };
+  }
+
+  // shortcut: built in memory like the ZIP, so one PDF per 100 vouchers; stream it if batches grow.
+  async function downloadA4(vouchers, baseName, onProgress) {
+    const parts = Math.ceil(vouchers.length / 100);
+    for (let p = 0; p < parts; p++) {
+      const pages = [];
+      let sheet = null;
+      for (const [i, v] of vouchers.slice(p * 100, p * 100 + 100).entries()) {
+        const { canvas: card, t } = await drawVoucher(v);
+        const L = sheetLayout(Number(t.print_width_cm), Number(t.print_height_cm));
+        if (!sheet || sheet.key !== v.template_version_id || sheet.n === L.cols * L.rows) { // a new template size starts a new page
+          if (sheet) pages.push(await sheetPage(sheet));
+          sheet = newSheet(L, v.template_version_id);
+        }
+        const c = sheet.n % L.cols, r = Math.floor(sheet.n / L.cols);
+        sheet.ctx.drawImage(card, cmToPx(L.x0 + c * L.w), cmToPx(L.y0 + r * L.h), cmToPx(L.w), cmToPx(L.h));
+        sheet.n++;
+        onProgress?.(p * 100 + i + 1, vouchers.length);
+      }
+      pages.push(await sheetPage(sheet));
+      save(pdf(pages), baseName + (parts > 1 ? '-bagian-' + (p + 1) : '') + '.pdf');
+    }
+  }
+
   async function print(vouchers, onProgress) {
     const box = document.createElement('div');
     box.className = 'vc-print';
@@ -201,7 +281,7 @@
     root.print();
   }
 
-  const api = { crc32, withDpi, zip, cmToPx, render, downloadPng, share, downloadZip, print };
+  const api = { crc32, withDpi, zip, cmToPx, sheetLayout, pdf, render, downloadPng, share, downloadZip, downloadA4, print };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.VoucherPrint = api;
 })(typeof window !== 'undefined' ? window : globalThis);
