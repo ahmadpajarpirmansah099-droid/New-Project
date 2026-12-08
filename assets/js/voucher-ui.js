@@ -371,7 +371,7 @@
     render();
   }
   async function sampleQr() {
-    if (!window.qrcode) await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'assets/vendor/qrcode-generator-2.0.4.js'; s.onload = resolve; s.onerror = reject; document.head.appendChild(s); });
+    await out().loadQrLib();
     const q = window.qrcode(0, 'M');
     q.addData('BV1CONTOHBUKANVOUCHERASLI0000');
     q.make();
