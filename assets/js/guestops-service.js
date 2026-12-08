@@ -334,6 +334,31 @@
     }));
   }
 
+  // Guests saved as "Langsung duduk": the insert trigger writes this history label only then.
+  // The window is a day wider on each side; the caller matches ids against its own month.
+  async function loadDirectSeatGuestIds(start, end) {
+    requireReady();
+    const guard = await assertWorkspaceSession();
+    const day = 86400000;
+    const from = new Date(Date.parse(start + 'T00:00:00Z') - day).toISOString();
+    const to = new Date(Date.parse(end + 'T00:00:00Z') + 2 * day).toISOString();
+    const ids = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await client.from('guest_status_history')
+        .select('guest_id')
+        .eq('workspace_id', workspaceId)
+        .eq('label', 'Langsung Duduk')
+        .gte('changed_at', from)
+        .lt('changed_at', to)
+        .order('id', { ascending: true })
+        .range(offset, offset + 999);
+      if (error) throw error;
+      await assertWorkspaceSession(guard.generation);
+      ids.push(...(data || []).map(row => row.guest_id));
+      if (!data || data.length < 1000) return ids;
+    }
+  }
+
   async function nextTicket(day) {
     requireReady();
     const guard = await assertWorkspaceSession();
@@ -557,6 +582,7 @@
     covers,
     loadGuestAudit,
     loadReservationAudit,
+    loadDirectSeatGuestIds,
     persist,
     correctGuest,
     nextTicket,
