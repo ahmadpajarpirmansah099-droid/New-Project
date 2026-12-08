@@ -27,6 +27,25 @@ test('Recap counts guests by how they came in, only inside the month', () => {
   assert.deepEqual(ids(guest.cancelled), ['wl-cancel']);
 });
 
+test('Waiting chart buckets sign-up hour (WIB) and seated wait in 10-minute steps', () => {
+  const at = time => Date.parse('2026-12-07T' + time + '+07:00');
+  const guests = [
+    { created: at('06:15:00'), resolved: at('06:20:00'), status: 'done', pack: 2 },      // 5 min
+    { created: at('06:40:00'), resolved: at('06:55:00'), status: 'seated', pack: 3 },    // 15 min
+    { created: at('19:00:00'), resolved: at('21:30:00'), status: 'done', pack: 4 },      // 150 min → 120+
+    { created: at('19:30:00'), resolved: at('19:35:00'), status: 'cancelled', pack: 1 }, // not a seated wait
+    { created: at('05:30:00'), resolved: null, status: 'missed', pack: 2 }               // before 06:00
+  ];
+  const data = runtime.recapWaitChart(guests);
+  assert.equal(data.pack, 12);
+  assert.deepEqual([data.hours[0].guests, data.hours[0].pack], [2, 5], '06:00 slot');
+  assert.deepEqual([data.hours[13].guests, data.hours[13].pack], [2, 5], '19:00 slot');
+  assert.equal([...data.hours].reduce((sum, h) => sum + h.guests, 0), 4, 'the 05:30 guest is outside 06–23');
+  assert.deepEqual([...data.waits].map(w => w.guests), [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+  assert.equal(data.seated, 3);
+  assert.equal(Math.round(data.avgMinutes), Math.round((5 + 15 + 150) / 3));
+});
+
 test('Recap counts reservations by final status and asks about past waiting ones', () => {
   const reservations = [
     { id: 'a', date: '2026-12-01', time: '19:00', status: 'pending' },
