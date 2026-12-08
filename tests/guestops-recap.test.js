@@ -64,3 +64,20 @@ test('Recap counts reservations by final status and asks about past waiting ones
   assert.equal(reservation.cancelled.length, 1);
   assert.deepEqual([...reservation.ask].map(r => r.id), ['b', 'a'], 'today stays waiting; past ones sorted by time');
 });
+
+test('Recap workbook lists every guest once, with a wait only for seated queue guests', () => {
+  const at = time => Date.parse('2026-12-07T' + time + '+07:00');
+  const guests = [
+    { id: 'wl', day: '2026-12-07', created: at('19:00:00'), resolved: at('19:25:00'), status: 'done', pack: 2, name: 'Ana', ticket: 'A1' },
+    { id: 'direct', day: '2026-12-07', created: at('18:00:00'), resolved: at('18:00:30'), status: 'done', pack: 3, name: 'Budi' },
+    { id: 'cancel', day: '2026-12-07', created: at('20:00:00'), resolved: at('20:10:00'), status: 'cancelled', pack: 1, name: 'Cici' }
+  ];
+  const reservations = [{ id: 'r', date: '2026-12-04', time: '19:00', status: 'no_show', pack: 4, code: 'R1', name: 'Dedi' }];
+  const sheets = [...runtime.recapWorkbookSheets('2026-12', guests, reservations, new Set(['direct']))];
+  assert.deepEqual(sheets.map(s => s.name), ['Ringkasan', 'Tamu per jam', 'Lama tunggu', 'Daftar tamu', 'Daftar reservasi']);
+  const list = [...sheets[3].rows].map(r => [r.Nama, r['Jam daftar'], r['Cara masuk'], r['Lama tunggu (menit)']]);
+  assert.deepEqual(list, [['Budi', '18:00', 'Langsung duduk', null], ['Ana', '19:00', 'Tercatat menunggu', 25], ['Cici', '20:00', 'Tercatat menunggu', null]]);
+  assert.equal(sheets[4].rows[0].Status, 'Tidak datang');
+  const avg = sheets[0].rows.find(r => r.Kategori === 'Rata-rata tunggu (menit)');
+  assert.equal(avg.Jumlah, 25);
+});

@@ -83,7 +83,7 @@ function renderRecapChart(wlGuests) {
     stat('Rata-rata tunggu', data.avgMinutes == null ? '—' : fmtElapsed(data.avgMinutes * 60000));
   const hh = hour => String(hour).padStart(2, '0');
   const items = recapChartMode === 'wait'
-    ? data.waits.map(w => ({ value: w.guests, label: w.from === 120 ? '120+' : String(w.from),
+    ? data.waits.map(w => ({ value: w.guests, label: (w.from === 120 ? '120+' : String(w.from)) + '<span class="recap-unit"> menit</span>',
         title: (w.from === 120 ? '120 menit lebih' : w.from + '–' + (w.from + 10) + ' menit') + ' · ' + w.guests + ' tamu' }))
     : data.hours.map(h => {
         const value = recapChartMode === 'pack' ? h.pack : h.guests;
@@ -259,6 +259,65 @@ function renderRecap() {
 
   $('recapAskWrap').hidden = !reservation.ask.length;
   $('recapAskList').innerHTML = reservation.ask.map(reservationOutcomeCard).join('');
+}
+
+// Workbook rows for one month. Header text doubles as the column key, so avoid names ending in "id" (hidden) or money words.
+function recapWorkbookSheets(month, guests, reservations, directSeatIds) {
+  const { guest, reservation } = recapCounts(guests, reservations, month, directSeatIds);
+  const chart = recapWaitChart(guest.wl);
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const guestStatus = { waiting: 'Menunggu', called: 'Dipanggil', seated: 'Duduk', done: 'Selesai', missed: 'Lupa diselesaikan', cancelled: 'Dibatalkan' };
+  const reservationStatus = { pending: 'Menunggu', confirmed: 'Menunggu', arrived: 'Datang', seated: 'Datang', no_show: 'Tidak datang', cancelled: 'Batal' };
+  const row = (bagian, kategori, jumlah, keterangan = '') => ({ Bagian: bagian, Kategori: kategori, Jumlah: jumlah, Keterangan: keterangan });
+  const hh = hour => String(hour).padStart(2, '0');
+  const ways = [['Tercatat menunggu', guest.wl], ['Langsung duduk', guest.direct], ['Dari reservasi', guest.reservation]];
+
+  return [
+    { name: 'Ringkasan', columns: ['Bagian', 'Kategori', 'Jumlah', 'Keterangan'], rows: [
+      row('Tamu', 'Tercatat menunggu', guest.wl.length, 'Masuk lewat antrean'),
+      row('Tamu', 'Langsung duduk', guest.direct.length, 'Tanpa antrean'),
+      row('Tamu', 'Dari reservasi', guest.reservation.length, 'Didudukkan dari reservasi'),
+      row('Tamu', 'Batal', guest.cancelled.length, 'Sudah termasuk di atas'),
+      row('Tamu menunggu', 'Total pack', chart.pack),
+      row('Tamu menunggu', 'Akhirnya duduk', chart.seated),
+      row('Tamu menunggu', 'Rata-rata tunggu (menit)', chart.avgMinutes == null ? null : Math.round(chart.avgMinutes * 10) / 10),
+      row('Reservasi', 'Menunggu', reservation.waiting.length, reservation.ask.length ? reservation.ask.length + ' perlu dijawab' : ''),
+      row('Reservasi', 'Selesai (datang)', reservation.came.length),
+      row('Reservasi', 'Tidak datang', reservation.noShow.length),
+      row('Reservasi', 'Batal', reservation.cancelled.length)
+    ] },
+    { name: 'Tamu per jam', columns: ['Jam', 'Tamu', 'Pack'],
+      rows: chart.hours.map(h => ({ Jam: hh(h.hour) + ':00–' + hh(h.hour) + ':59', Tamu: h.guests, Pack: h.pack })) },
+    { name: 'Lama tunggu', columns: ['Lama tunggu', 'Tamu'],
+      rows: chart.waits.map(w => ({ 'Lama tunggu': w.from === 120 ? '120+ menit' : w.from + '–' + (w.from + 10) + ' menit', Tamu: w.guests })) },
+    { name: 'Daftar tamu', columns: ['Tanggal', 'Jam daftar', 'Antrean', 'Nama', 'Pack', 'Cara masuk', 'Status', 'Meja', 'Lama tunggu (menit)'],
+      rows: ways.flatMap(([way, list]) => list.map(g => ({
+        Tanggal: g.day, 'Jam daftar': g.created ? clock.format(new Date(g.created)) : '', Antrean: g.ticket || '', Nama: g.name || '',
+        Pack: Number(g.pack || 0), 'Cara masuk': way, Status: guestStatus[g.status] || g.status, Meja: g.tableLabel || '',
+        // Same rule as the chart: only queue guests who got seated have a wait.
+        'Lama tunggu (menit)': way === 'Tercatat menunggu' && ['seated', 'done'].includes(g.status) && g.resolved > g.created
+          ? Math.round((g.resolved - g.created) / 60000) : null
+      }))).sort((a, b) => (a.Tanggal + a['Jam daftar']).localeCompare(b.Tanggal + b['Jam daftar'])) },
+    { name: 'Daftar reservasi', columns: ['Tanggal', 'Jam', 'Kode', 'Nama', 'Pack', 'Status', 'Meja'],
+      rows: [...reservation.waiting, ...reservation.came, ...reservation.noShow, ...reservation.cancelled]
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+        .map(r => ({ Tanggal: r.date, Jam: r.time || '', Kode: r.code || '', Nama: r.name || '', Pack: Number(r.pack || 0),
+          Status: reservationStatus[r.status] || r.status, Meja: r.table || '' })) }
+  ];
+}
+
+function downloadRecapExcel() {
+  if (!(recapDirectSeatIds instanceof Set)) {
+    toast('Rekap masih dimuat. Coba lagi sebentar.', 'error');
+    return;
+  }
+  try {
+    const sheets = recapWorkbookSheets(recapMonth, state.guests || [], state.reservations || [], recapDirectSeatIds);
+    window.MasterDataExport.downloadBlob(window.MasterDataExport.makeWorkbookBlob(sheets), 'Rekap-Bulanan-' + recapMonth + '.xlsx');
+  } catch (error) {
+    console.error('Recap export failed:', error);
+    toast('Excel gagal dibuat. Coba lagi.', 'error');
+  }
 }
 
 function reservationOutcomeCard(r) {

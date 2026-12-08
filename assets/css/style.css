@@ -2094,6 +2094,7 @@ button.history-date {
 }
 
 @media (max-width: 899px) {
+  .recap-unit { display:none; } /* "menit" after each wait label only fits on desktop */
   .recap-trend { padding:14px; }
   .recap-trend-stats { gap:6px; }
   .recap-trend-stats div { padding:8px 9px; }
