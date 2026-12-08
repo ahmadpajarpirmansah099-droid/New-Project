@@ -101,7 +101,7 @@
   function closeReasonSheet() { if (pendingReason) { pendingReason(null); pendingReason = null; } closeSheet(); }
 
   // ---------------------------------------------------------------- developer page state
-  const S = { tab: 'list', filters: { status: 'active' }, rows: [], total: 0, cats: [], batches: [], templates: [], selected: null, batchForm: null, editor: null, busy: false };
+  const S = { tab: 'list', filters: { status: 'active' }, tplFilter: 'active', catFilter: 'active', rows: [], total: 0, cats: [], batches: [], templates: [], selected: null, batchForm: null, editor: null, busy: false };
   const page = () => $('page-vouchers');
   const TABS = [['list', 'Daftar'], ['batch', 'Batch'], ['template', 'Template'], ['category', 'Kategori']];
   const head = () => '<div class="so-head"><div><h1>QR Voucher</h1><p>' + h(window.AppAuth?.getContext()?.workspaceName || '') + ' · hanya developer</p></div></div>' +
@@ -304,11 +304,16 @@
   }
 
   // ---------------------------------------------------------------- categories
+  // Aktif / Nonaktif buttons beside a panel title; key is the S field that holds the choice.
+  const ACTIVE_FILTER = { active: 'Aktif', inactive: 'Nonaktif' };
+  const statusSeg = (key, label) => '<div class="vc-seg" role="group" aria-label="' + label + '">' + Object.entries(ACTIVE_FILTER).map(([v, text]) =>
+    '<button type="button" data-vc="seg" data-k="' + key + '" data-v="' + v + '" aria-pressed="' + (S[key] === v) + '">' + text + '</button>').join('') + '</div>';
   function categoriesHtml() {
     const used = id => S.batches.filter(b => b.category_id === id);
-    return '<section class="so-panel"><div class="vc-panel-head"><h2>Kategori</h2><button class="secondary" type="button" data-vc="cat-edit">+ Tambah</button></div>' +
-      (S.cats.length ? '' : '<p class="vc-hint">Belum ada kategori. Awalan kode (mis. VCH) dipakai di kode pendek voucher.</p>') +
-      S.cats.map(c => {
+    const shown = S.cats.filter(c => c.is_active === (S.catFilter === 'active'));
+    return '<section class="so-panel"><div class="vc-panel-head"><div class="vc-head-left"><h2>Kategori</h2>' + statusSeg('catFilter', 'Status kategori') + '</div><button class="secondary" type="button" data-vc="cat-edit">+ Tambah</button></div>' +
+      (S.cats.length ? (shown.length ? '' : '<p class="vc-hint">Tidak ada kategori ' + ACTIVE_FILTER[S.catFilter].toLowerCase() + '.</p>') : '<p class="vc-hint">Belum ada kategori. Awalan kode (mis. VCH) dipakai di kode pendek voucher.</p>') +
+      shown.map(c => {
         const batches = used(c.id), count = batches.reduce((s, b) => s + b.quantity, 0);
         return '<div class="vc-item"><div><h3>' + h(c.name) + '</h3><p>' + (batches.length ? count + ' voucher · dipakai di ' + batches.length + ' batch' : 'Belum ada voucher · awalan masih bisa diubah') + '</p></div>' +
           '<button class="secondary" type="button" data-vc="cat-edit" data-id="' + c.id + '">Ubah</button><div class="vc-tags"><span class="vc-prefix">' + (batches.length ? ICON.lock : '') + h(c.prefix) + '</span>' +
@@ -340,9 +345,12 @@
   }
 
   // ---------------------------------------------------------------- templates + editor
+  const toggle = (label, hint, attrs, on) => '<label class="vc-switch"><span><b>' + label + '</b><small>' + hint + '</small></span><input type="checkbox" role="switch" ' + attrs + (on ? ' checked' : '') + '></label>';
   function templatesHtml() {
-    return '<section class="so-panel"><div class="vc-panel-head"><h2>Pustaka template</h2><button class="secondary" type="button" data-vc="tpl-open">+ Template baru</button></div>' +
-      '<div class="vc-templates">' + S.templates.map(t => '<button class="vc-template" type="button" data-vc="tpl-open" data-id="' + t.id + '">' + (t.latest ? '<img data-path="' + h(t.latest.image_path) + '" alt="">' : '') +
+    const f = S.tplFilter, shown = S.templates.filter(t => t.is_active === (f === 'active'));
+    return '<section class="so-panel"><div class="vc-panel-head"><div class="vc-head-left"><h2>Pustaka template</h2>' + statusSeg('tplFilter', 'Status template') + '</div><button class="secondary" type="button" data-vc="tpl-open">+ Template baru</button></div>' +
+      (shown.length ? '' : '<p class="vc-hint">' + (S.templates.length ? 'Tidak ada template ' + ACTIVE_FILTER[f].toLowerCase() + '.' : 'Belum ada template.') + '</p>') +
+      '<div class="vc-templates">' + shown.map(t => '<button class="vc-template" type="button" data-vc="tpl-open" data-id="' + t.id + '">' + (t.latest ? '<img data-path="' + h(t.latest.image_path) + '" alt="">' : '') +
         '<span>' + h(t.name) + '<small> · v' + (t.latest?.version_no || 0) + ' · ' + (t.is_active ? 'aktif' : 'nonaktif') + (t.used ? ' · dipakai batch' : '') + '</small></span></button>').join('') + '</div>' +
       '<p class="vc-hint">Template yang sudah dipakai batch tidak bisa dihapus, hanya dinonaktifkan. Setiap simpan membuat versi baru, jadi batch lama tetap tercetak sama.</p></section>';
   }
@@ -367,8 +375,8 @@
   function renderEditor() {
     const e = S.editor, boxW = e.qr_size_cm / e.w_cm * 100;
     const stage = e.url ? '<div class="vc-stage" id="vcStage"><img src="' + h(e.url) + '" alt="Pratinjau desain voucher"><div class="vc-qr-box" id="vcQrBox" style="left:' + e.qr_x_pct + '%;top:' + e.qr_y_pct + '%;width:' + boxW.toFixed(2) + '%"><img src="' + h(e.sample || '') + '" alt="QR contoh">' +
-      (e.show_short_code ? '<svg class="vc-qr-code" viewBox="0 0 100 16" aria-hidden="true"><rect width="100" height="16" rx="2" fill="#fff"/><text x="50" y="12" text-anchor="middle" textLength="94" lengthAdjust="spacingAndGlyphs">VCH-XXXXXXXX</text></svg>' : '') +
-      '<span class="vc-qr-handle" aria-hidden="true"></span></div></div><p class="vc-hint">Geser kotak QR dengan jari atau mouse. QR di sini hanya contoh, bukan voucher asli.</p>'
+      '<svg class="vc-qr-code" id="vcQrCode" viewBox="0 0 100 16" aria-hidden="true"' + (e.show_short_code ? '' : ' style="display:none"') + '><rect width="100" height="16" rx="2" fill="#fff"/><text x="50" y="12" text-anchor="middle" textLength="94" lengthAdjust="spacingAndGlyphs">VCH-XXXXXXXX</text></svg>' +
+      '<span class="vc-qr-handle" aria-hidden="true"></span></div></div><p class="vc-hint">Geser kotak QR untuk memindahkan, tarik bulatan di pojoknya untuk mengubah ukuran. QR di sini hanya contoh, bukan voucher asli.</p>'
       : '<p class="vc-hint">Pilih gambar desain dulu di panel Pengaturan.</p>';
     const num = (id, label, key) => '<div class="field flt"><label class="flt-label" for="' + id + '">' + label + '</label><input id="' + id + '" placeholder=" " inputmode="decimal" value="' + h(e[key]) + '" data-vc-input="ed" data-v="' + key + '"></div>';
     const lowDpi = e.url && dpi(e) < 300;
@@ -380,8 +388,8 @@
       (lowDpi ? '<p class="vc-notice is-warn" role="status">Resolusi cetak ' + dpi(e) + ' dpi, di bawah 300 dpi. Hasil cetak bisa kurang tajam, tapi tetap boleh disimpan.</p>' : '') +
       '<div class="vc-two">' + num('vcW', 'Lebar cetak (cm)', 'w_cm') + num('vcH', 'Tinggi cetak (cm)', 'h_cm') + '</div>' +
       '<div class="vc-two">' + num('vcX', 'Jarak dari kiri (%)', 'qr_x_pct') + num('vcY', 'Jarak dari atas (%)', 'qr_y_pct') + '</div>' + num('vcS', 'Ukuran QR (2–5 cm)', 'qr_size_cm') +
-      '<label class="vc-check"><input type="checkbox" data-vc-input="ed-code"' + (e.show_short_code ? ' checked' : '') + '><span><b>Tampilkan kode pendek di bawah QR</b><small>Ukuran dan huruf diatur sistem.</small></span></label>' +
-      (e.template_id ? '<label class="vc-check"><input type="checkbox" data-vc-input="ed-active"' + (e.is_active ? ' checked' : '') + '><span><b>Aktif</b><small>Template nonaktif tidak muncul saat membuat batch baru.</small></span></label>' : '') +
+      toggle('Tampilkan kode pendek di bawah QR', 'Ukuran dan huruf diatur sistem.', 'data-vc-input="ed-code"', e.show_short_code) +
+      (e.template_id ? toggle('Aktif', 'Template nonaktif tidak muncul saat membuat batch baru. Voucher yang sudah beredar tetap berlaku.', 'data-vc-input="tpl-active" data-id="' + e.template_id + '"', e.is_active) : '') +
       (e.template_id ? (e.used ? '<p class="vc-hint">Template ini sudah dipakai batch, jadi hanya bisa dinonaktifkan.</p>' : '<button class="vc-template-delete" type="button" data-vc="tpl-delete">Hapus template</button>') : '') +
       '<div class="sheet-actions"><button class="secondary" type="button" data-vc="tpl-back">Batal</button><button class="primary" type="button" data-vc="tpl-save">Simpan versi ' + (e.version_no + 1) + '</button></div></section></div>';
     bindDrag();
@@ -416,6 +424,28 @@
     const end = () => { start = null; };
     box.addEventListener('pointerup', end);
     box.addEventListener('pointercancel', end);
+
+    // The corner handle resizes the square QR (2–5 cm) and keeps it inside the design.
+    const handle = box.querySelector('.vc-qr-handle');
+    let grab = null;
+    handle.addEventListener('pointerdown', ev => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      const b = box.getBoundingClientRect();
+      grab = { r: stage.getBoundingClientRect(), left: b.left, top: b.top };
+      handle.setPointerCapture(ev.pointerId);
+    });
+    handle.addEventListener('pointermove', ev => {
+      if (!grab) return;
+      const { r, left, top } = grab, e = S.editor;
+      const px = Math.min(Math.max(ev.clientX - left, ev.clientY - top), r.right - left, r.bottom - top);
+      e.qr_size_cm = Math.round(Math.min(Math.max(px / r.width * e.w_cm, 2), 5) * 10) / 10;
+      placeBox();
+      $('vcS').value = e.qr_size_cm;
+    });
+    const release = () => { grab = null; };
+    handle.addEventListener('pointerup', release);
+    handle.addEventListener('pointercancel', release);
   }
   async function pickTemplateFile(file) {
     if (!file) return;
@@ -801,6 +831,7 @@
       case 'cat-save': saveCategory(id); break;
       case 'tpl-open': openEditor(id); break;
       case 'tpl-back': S.editor = null; render(); break;
+      case 'seg': S[t.dataset.k] = t.dataset.v; render(); break;
       case 'tpl-file': $('vcTplFile')?.click(); break;
       case 'tpl-save': saveTemplate(); break;
       case 'tpl-delete': confirmDeleteTemplate(); break;
@@ -834,10 +865,16 @@
   document.addEventListener('change', async ev => {
     const t = ev.target;
     if (t.id === 'vcTplFile') pickTemplateFile(t.files?.[0]);
-    else if (t.dataset?.vcInput === 'ed-code' && S.editor) { S.editor.show_short_code = t.checked; renderEditor(); }
-    else if (t.dataset?.vcInput === 'ed-active' && S.editor) {
-      try { await svc().setTemplateActive(S.editor.template_id, t.checked); S.editor.is_active = t.checked; S.templates = await svc().templates(); toast(t.checked ? 'Template aktif' : 'Template nonaktif'); }
-      catch (error) { t.checked = !t.checked; fail(error); }
+    else if (t.dataset?.vcInput === 'ed-code' && S.editor) { S.editor.show_short_code = t.checked; const c = $('vcQrCode'); if (c) c.style.display = t.checked ? '' : 'none'; } // no re-render, so the switch animates
+    else if (t.dataset?.vcInput === 'tpl-active') {
+      t.disabled = true;
+      try {
+        await svc().setTemplateActive(t.dataset.id, t.checked);
+        if (S.editor?.template_id === t.dataset.id) S.editor.is_active = t.checked;
+        S.templates = await svc().templates();
+        toast(t.checked ? 'Template aktif' : 'Template nonaktif');
+      } catch (error) { t.checked = !t.checked; fail(error); }
+      finally { t.disabled = false; }
     }
   });
   document.addEventListener('click', ev => { if (ev.target.id === 'vcPopupBackdrop') closePopup(); });
