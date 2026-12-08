@@ -13344,7 +13344,7 @@ html:has(#page-stock-opname.active .so-form) { scroll-padding-bottom: calc(110px
 /* The short code is part of the printed picture, so it scales with the QR instead of following the 12px UI floor. */
 .vc-qr-box > .vc-qr-code { position: absolute; top: calc(100% + 3px); left: 0; width: 100%; height: auto; font: 700 13px ui-monospace, 'SFMono-Regular', Consolas, monospace; fill: var(--ui-ink); }
 .vc-qr-handle { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: var(--ui-olive); }
-.vc-drop { display: grid; place-items: center; gap: 4px; min-height: 120px; padding: 16px; border: 1.5px dashed #c8d1ba; border-radius: var(--ui-radius-control); background: #fcfcf9; color: var(--ui-muted); font-size: 13px; text-align: center; }
+.vc-drop { display: grid; place-items: center; gap: 4px; box-sizing: border-box; width: 100%; min-height: 120px; margin: 0 0 18px; padding: 16px; border: 1.5px dashed #c8d1ba; border-radius: var(--ui-radius-control); background: #fcfcf9; color: var(--ui-muted); font-size: 13px; text-align: center; }
 .vc-drop b { color: var(--ui-ink); font-size: 14px; }
 .vc-drop small { font-size: 12px; }
 #page-vouchers .flt:is(:focus-within, .flt--static, :has(> input:not(:placeholder-shown)), :has(> textarea:not(:placeholder-shown))) > .flt-label { font-size: 12px; }
