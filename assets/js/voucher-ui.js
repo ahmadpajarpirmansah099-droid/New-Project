@@ -254,8 +254,8 @@
       '<div class="field">' + select('Kategori *', cat ? catLabel(cat) : 'Pilih', 'data-vc="batch-cat"') + '</div>' +
       '<div class="vc-two"><div class="field flt"><label class="flt-label" for="vcQty">Jumlah (1–500) *</label><input id="vcQty" placeholder=" " inputmode="numeric" value="' + h(f.quantity) + '" data-vc-input="qty"></div><div></div></div>' +
       '<div class="vc-two"><div class="field">' + select('Mulai berlaku *', fmtKey(f.from), 'data-vc="batch-date" data-v="from"') + '</div><div class="field">' + select('Berakhir *', f.until ? fmtKey(f.until) : 'Pilih', 'data-vc="batch-date" data-v="until"') + '</div></div>' +
-      '<p class="vc-hint">Template</p><div class="vc-templates" role="radiogroup" aria-label="Template">' +
-      tpls.map(t => '<button class="vc-template" type="button" role="radio" data-vc="batch-tpl" data-id="' + t.latest.id + '" aria-checked="' + (t.latest.id === f.template_version_id) + '"><img data-path="' + h(t.latest.image_path) + '" alt=""><span>' + h(t.name) + '<small> · v' + t.latest.version_no + '</small></span></button>').join('') + '</div>' +
+      '<p class="vc-label">Template *</p><div class="vc-templates" role="radiogroup" aria-label="Template">' +
+      tpls.map(t => '<button class="vc-template" type="button" role="radio" data-vc="batch-tpl" data-id="' + t.latest.id + '" aria-checked="' + (t.latest.id === f.template_version_id) + '"><img data-path="' + h(t.latest.image_path) + '" alt=""><span>' + h(t.name) + '<small>Versi ' + t.latest.version_no + '</small></span></button>').join('') + '</div>' +
       '<div class="sheet-actions"><button class="primary" type="button" data-vc="batch-create" id="vcBatchCreate">Buat ' + h(f.quantity) + ' voucher</button></div></section>';
     const live = S.batches.filter(batchLive), done = S.batches.filter(b => !batchLive(b));
     const list = '<section class="so-panel"><div class="vc-panel-head"><h2>Batch berjalan</h2><small>' + live.length + ' batch</small></div>' +
@@ -350,8 +350,8 @@
     const f = S.tplFilter, shown = S.templates.filter(t => t.is_active === (f === 'active'));
     return '<section class="so-panel"><div class="vc-panel-head"><div class="vc-head-left"><h2>Pustaka template</h2>' + statusSeg('tplFilter', 'Status template') + '</div><button class="secondary" type="button" data-vc="tpl-open">+ Template baru</button></div>' +
       (shown.length ? '' : '<p class="vc-hint">' + (S.templates.length ? 'Tidak ada template ' + ACTIVE_FILTER[f].toLowerCase() + '.' : 'Belum ada template.') + '</p>') +
-      '<div class="vc-templates">' + shown.map(t => '<button class="vc-template" type="button" data-vc="tpl-open" data-id="' + t.id + '">' + (t.latest ? '<img data-path="' + h(t.latest.image_path) + '" alt="">' : '') +
-        '<span>' + h(t.name) + '<small> · v' + (t.latest?.version_no || 0) + ' · ' + (t.is_active ? 'aktif' : 'nonaktif') + (t.used ? ' · dipakai batch' : '') + '</small></span></button>').join('') + '</div>' +
+      '<div class="vc-templates is-library">' + shown.map(t => '<button class="vc-template" type="button" data-vc="tpl-open" data-id="' + t.id + '">' + (t.latest ? '<img data-path="' + h(t.latest.image_path) + '" alt="">' : '') +
+        '<span>' + h(t.name) + '<small>Versi ' + (t.latest?.version_no || 0) + (t.used ? ' · dipakai batch' : ' · belum dipakai') + '</small></span></button>').join('') + '</div>' +
       '<p class="vc-hint">Template yang sudah dipakai batch tidak bisa dihapus, hanya dinonaktifkan. Setiap simpan membuat versi baru, jadi batch lama tetap tercetak sama.</p></section>';
   }
   async function openEditor(id) {
