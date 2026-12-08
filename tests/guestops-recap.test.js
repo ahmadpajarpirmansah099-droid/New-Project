@@ -20,7 +20,11 @@ test('Recap counts guests by how they came in, only inside the month', () => {
     { id: 'old', day: '2026-11-30', status: 'done' }
   ];
   const { guest } = runtime.recapCounts(guests, [], '2026-12', new Set(['direct', 'rsv']));
-  assert.deepEqual({ ...guest }, { wl: 2, direct: 2, reservation: 1, cancelled: 1 });
+  const ids = list => [...list].map(g => g.id);
+  assert.deepEqual(ids(guest.wl).sort(), ['wl', 'wl-cancel']);
+  assert.deepEqual(ids(guest.direct).sort(), ['direct', 'direct-local']);
+  assert.deepEqual(ids(guest.reservation), ['rsv']);
+  assert.deepEqual(ids(guest.cancelled), ['wl-cancel']);
 });
 
 test('Recap counts reservations by final status and asks about past waiting ones', () => {
@@ -35,9 +39,9 @@ test('Recap counts reservations by final status and asks about past waiting ones
     { id: 'h', date: '2026-11-20', time: '19:00', status: 'pending' }
   ];
   const { reservation } = runtime.recapCounts([], reservations, '2026-12', new Set());
-  assert.equal(reservation.waiting, 3);
-  assert.equal(reservation.came, 2);
-  assert.equal(reservation.noShow, 1);
-  assert.equal(reservation.cancelled, 1);
+  assert.equal(reservation.waiting.length, 3);
+  assert.equal(reservation.came.length, 2);
+  assert.equal(reservation.noShow.length, 1);
+  assert.equal(reservation.cancelled.length, 1);
   assert.deepEqual([...reservation.ask].map(r => r.id), ['b', 'a'], 'today stays waiting; past ones sorted by time');
 });
