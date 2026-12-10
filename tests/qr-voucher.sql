@@ -1,4 +1,5 @@
--- Run with migration 20261208100000_qr_voucher_v1 (and 20261119054415 seating) in an isolated test database.
+-- Run with the qr_voucher migrations (20261208100000 onward, incl. 20261208140000 and 20261211090000)
+-- and 20261119054415 seating in an isolated test database.
 -- Everything rolls back. Concurrency (50 parallel redeems) lives in tests/qr-voucher-concurrency.sh.
 BEGIN;
 
@@ -57,6 +58,8 @@ DECLARE
   b public.voucher_batches;
   tpl_a uuid;
   tpl_b uuid;
+  out_ids uuid[];
+  out_tok text[];
 BEGIN
   -- ------------------------------------------------ fixtures (as postgres)
   INSERT INTO auth.users (id) VALUES (dev), (svc), (svc_bar), (adm), (svc_b);
@@ -206,6 +209,29 @@ BEGIN
   PERFORM pg_temp.expect(EXISTS (SELECT 1 FROM jsonb_array_elements(res->'events') AS e WHERE e->>'type' = 'unbound')
                      AND EXISTS (SELECT 1 FROM jsonb_array_elements(res->'events') AS e WHERE e->>'type' = 'redeemed' AND e->'guest'->>'table' = 'Meja 5'),
     'history shows release and use with the table');
+
+  -- ------------------------------------------------ past reservation answered in Rekap: "Tidak datang" frees, "Datang" closes
+  res := public.voucher_batch_create(ws, cat, ver, 2, now() - interval '1 hour', now() + interval '1 day', gen_random_uuid());
+  revealed := public.voucher_reveal(ARRAY(SELECT (x->>'id')::uuid FROM jsonb_array_elements(public.voucher_list(ws, NULL, NULL, (res->>'batch_id')::uuid)->'rows') AS x), 'print');
+  SELECT array_agg((x->>'id')::uuid ORDER BY x->>'id'), array_agg(x->>'token' ORDER BY x->>'id') INTO out_ids, out_tok FROM jsonb_array_elements(revealed) AS x;
+  PERFORM pg_temp.act(NULL);
+  INSERT INTO public.reservations (workspace_id, code, reservation_date, reservation_time, guest_name, pack, phone, status, created_by)
+  VALUES (ws, 'R4', today, '22:00', 'Reservasi Empat', 2, '081234567893', 'pending', svc),
+         (ws, 'R5', today, '22:30', 'Reservasi Lima', 2, '081234567894', 'pending', svc);
+  PERFORM pg_temp.act(svc);
+  PERFORM pg_temp.expect(public.voucher_bind(ws, out_tok[1], NULL, (SELECT id FROM public.reservations WHERE workspace_id = ws AND code = 'R4'), gen_random_uuid())->>'result' = 'OK', 'bind before no-show');
+  PERFORM pg_temp.expect(public.voucher_bind(ws, out_tok[2], NULL, (SELECT id FROM public.reservations WHERE workspace_id = ws AND code = 'R5'), gen_random_uuid())->>'result' = 'OK', 'bind before arrival');
+  PERFORM pg_temp.act(NULL);
+  PERFORM set_config('request.jwt.claim.sub', svc::text, true);
+  UPDATE public.reservations SET status = 'no_show' WHERE workspace_id = ws AND code = 'R4';
+  UPDATE public.reservations SET status = 'arrived' WHERE workspace_id = ws AND code = 'R5';
+  PERFORM pg_temp.expect((SELECT status FROM public.vouchers WHERE id = out_ids[1]) = 'active'
+    AND EXISTS (SELECT 1 FROM public.voucher_events WHERE voucher_id = out_ids[1] AND event_type = 'unbound' AND metadata->>'source' = 'reservation_no_show'),
+    'no-show frees the voucher (20261208140000)');
+  PERFORM pg_temp.expect((SELECT status = 'voided' AND bound_reservation_id IS NOT NULL AND voided_by = svc FROM public.vouchers WHERE id = out_ids[2])
+    AND EXISTS (SELECT 1 FROM public.voucher_events WHERE voucher_id = out_ids[2] AND event_type = 'voided' AND metadata->>'source' = 'reservation_arrived'),
+    'arrival without seating closes the voucher instead of freeing it (20261211090000)');
+  PERFORM pg_temp.act(dev);
 
   -- ------------------------------------------------ undo, then the voucher can be used once more
   PERFORM pg_temp.expect(public.voucher_undo_redeem(ids[1], 'salah scan', gen_random_uuid())->>'result' = 'OK', 'developer undo');
