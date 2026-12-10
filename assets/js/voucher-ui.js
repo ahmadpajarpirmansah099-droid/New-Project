@@ -167,7 +167,7 @@
     downloaded: e => e.metadata?.purpose === 'print' ? 'Dicetak' : 'Diunduh',
     shared: () => 'Dibagikan',
     bound: e => 'Dipasang ke reservasi' + (e.reservation ? ' ' + e.reservation.name + ' (' + e.reservation.code + ')' : ''),
-    unbound: e => 'Dilepas dari reservasi' + (e.metadata?.source === 'reservation_deleted' ? ' (reservasi dihapus)' : ' (reservasi dibatalkan)'),
+    unbound: e => 'Dilepas dari reservasi' + ({ reservation_deleted: ' (reservasi dihapus)', reservation_no_show: ' (tamu tidak datang)' }[e.metadata?.source] || ' (reservasi dibatalkan)'),
     bind_rejected: e => 'Ditolak dipasang · ' + resultTitle(e.result),
     redeemed: e => 'Ditukar' + (e.guest ? ' · tamu ' + e.guest.name + ' (' + e.guest.ticket + ')' : ''),
     redeem_rejected: e => 'Ditolak · ' + resultTitle(e.result),
