@@ -209,6 +209,8 @@ async function loadRecap() {
   renderRecap();
   try {
     await ensureGuestHistoryRange(start, end);
+    // ensureGuestHistoryRange only toasts on failure; counting a half-loaded month would show wrong totals.
+    if (!window.GuestOpsService.covers(start, end)) throw new Error('Guest history for ' + recapMonth + ' did not load.');
     const ids = await window.GuestOpsService.loadDirectSeatGuestIds(start, end);
     if (token !== recapLoadToken) return;
     recapDirectSeatIds = new Set(ids);
