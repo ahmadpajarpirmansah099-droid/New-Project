@@ -65,6 +65,22 @@ test('Recap counts reservations by final status and asks about past waiting ones
   assert.deepEqual([...reservation.ask].map(r => r.id), ['b', 'a'], 'today stays waiting; past ones sorted by time');
 });
 
+test('Recap shows the load error when an older month did not load, instead of counting what is there', async () => {
+  const covered = new Set();
+  const ctx = vm.createContext({
+    todayKey: () => '2026-12-08', $: () => null, console: { error() {} },
+    ensureGuestHistoryRange: async () => {}, // fails quietly, like the real one after its toast
+    window: { GuestOpsService: { covers: start => covered.has(start), loadDirectSeatGuestIds: async () => ['g1'] } }
+  });
+  vm.runInContext(source, ctx);
+  vm.runInContext("recapMonth = '2026-09'", ctx);
+  await ctx.loadRecap();
+  assert.equal(vm.runInContext('recapDirectSeatIds', ctx), false);
+  covered.add('2026-09-01');
+  await ctx.loadRecap();
+  assert.ok(vm.runInContext('recapDirectSeatIds instanceof Set', ctx));
+});
+
 test('Recap workbook lists every guest once, with a wait only for seated queue guests', () => {
   const at = time => Date.parse('2026-12-07T' + time + '+07:00');
   const guests = [
