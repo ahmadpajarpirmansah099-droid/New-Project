@@ -236,7 +236,7 @@ function loadUserGuideFeature() {
 
   const loadScript = new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'assets/js/user-guide.js?v=20261129-light-only';
+    script.src = 'assets/js/user-guide.js?v=20261212-video-guide';
     script.onload = resolve;
     script.onerror = () => reject(new Error('Gagal memuat Panduan Pengguna.'));
     document.body.appendChild(script);

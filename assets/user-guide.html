@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<title>Panduan Pengguna barapp</title>
+<meta name="description" content="Video singkat cara pakai barapp untuk pekerjaan sehari-hari.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/visual-tokens.css?v=20261110-polish-1">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:#fff;color:var(--ui-ink);font:16px/1.55 var(--ui-font);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.progress{position:fixed;inset:0 0 auto;z-index:20;height:3px;pointer-events:none}
+.progress span{display:block;width:0;height:100%;background:var(--ui-lime-strong)}
+.bar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px clamp(16px,4vw,32px);
+  background:rgba(255,255,255,.9);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--ui-line)}
+.brand{font-weight:700;letter-spacing:-.01em}
+.toc{position:relative}
+.toc summary{list-style:none;padding:8px 14px;border:1px solid var(--ui-line);border-radius:999px;background:#fff;font-size:14px;font-weight:600;cursor:pointer;user-select:none}
+.toc summary::-webkit-details-marker{display:none}
+.toc summary::after{content:'';display:inline-block;width:7px;height:7px;margin-left:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s var(--ui-ease)}
+.toc[open] summary::after{transform:translateY(1px) rotate(-135deg)}
+.toc nav{position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 32px));padding:8px;border:1px solid var(--ui-line);border-radius:16px;background:#fff;box-shadow:var(--ui-shadow-overlay)}
+.toc nav a{display:flex;gap:10px;align-items:baseline;padding:9px 10px;border-radius:10px;font-size:15px;text-decoration:none}
+.toc nav a:hover,.toc nav a:focus-visible{background:var(--ui-surface-soft)}
+.toc nav b{min-width:16px;color:var(--ui-olive);font-size:13px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,4vw,32px) 72px}
+.eyebrow{margin:0;color:var(--ui-olive);font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.intro{padding:clamp(36px,7vw,72px) 0 8px}
+h1{margin:10px 0 12px;font-size:clamp(34px,5.4vw,56px);font-weight:700;line-height:1.05;letter-spacing:-.03em}
+.lead{max-width:600px;margin:0;color:var(--ui-muted);font-size:clamp(16px,1.6vw,18px)}
+.chapters{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:32px 0 0;padding:0;list-style:none}
+.chapters a{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--ui-line);border-radius:14px;background:#fff;text-decoration:none;
+  transition:border-color .2s,box-shadow .2s,transform .2s var(--ui-ease)}
+.chapters a:hover{border-color:var(--ui-lime-strong);box-shadow:var(--ui-shadow-control);transform:translateY(-1px)}
+.chapters b,.steps li::before{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ui-lime-soft);color:var(--ui-olive);font-size:13px;font-weight:700}
+.chapters span{font-weight:600;line-height:1.3}
+.chapters small,.time{font-variant-numeric:tabular-nums}
+.chapters small{color:var(--ui-muted)}
+.group-head{margin:clamp(48px,8vw,80px) 0 4px}
+.group-head h2{margin:6px 0 4px;font-size:clamp(26px,3.2vw,34px);letter-spacing:-.02em}
+.group-head p:last-child{margin:0;color:var(--ui-muted)}
+.chapter{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(20px,3.5vw,44px);align-items:start;padding:clamp(28px,4vw,44px) 0;border-bottom:1px solid var(--ui-line)}
+.chapter:last-child{border-bottom:0}
+.clip{position:relative;container-type:inline-size;aspect-ratio:16/9;overflow:hidden;border-radius:var(--ui-radius-card);background:#fff;
+  box-shadow:0 0 0 1px rgba(17,18,37,.08),0 22px 44px -22px rgba(17,18,37,.28)}
+.clip video{display:block;width:100%;height:100%;background:#fff}
+/* Same look as the clip's opening title card, so pressing play continues seamlessly. */
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:max(4px,.6cqw);padding:24px;border:0;background:#fff;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.cover[hidden]{display:none}
+.cover-eyebrow{color:var(--ui-muted);font-size:max(9px,.85cqw);font-weight:600;letter-spacing:.2em;text-transform:uppercase}
+.cover-title{font-size:max(19px,5.2cqw);font-weight:700;line-height:1.05;letter-spacing:-.03em}
+.cover-sub{color:var(--ui-muted);font-size:max(12px,1.9cqw)}
+.play{position:relative;width:max(44px,7.5cqw);height:max(44px,7.5cqw);margin-top:max(10px,2cqw);border-radius:50%;background:var(--ui-ink);box-shadow:0 10px 24px -8px rgba(17,18,37,.45);transition:transform .25s var(--ui-ease)}
+.play::after{content:'';position:absolute;left:54%;top:50%;transform:translate(-50%,-50%);border-style:solid;border-width:.55em 0 .55em .9em;border-color:transparent transparent transparent #fff;font-size:max(14px,1.9cqw)}
+.cover:hover .play,.cover:focus-visible .play{transform:scale(1.07)}
+.cover:focus-visible{outline:3px solid var(--ui-lime-strong);outline-offset:-3px}
+.time{position:absolute;right:max(10px,1.4cqw);bottom:max(10px,1.4cqw);padding:3px 9px;border-radius:999px;background:var(--ui-lime-soft);color:var(--ui-olive);font-size:12px;font-weight:700}
+.text h3{margin:6px 0 4px;font-size:clamp(22px,2.4vw,27px);line-height:1.15;letter-spacing:-.02em}
+.text .sub{margin:0 0 18px;color:var(--ui-muted)}
+.steps{display:grid;gap:12px;margin:0;padding:0;list-style:none;counter-reset:step}
+/* Not grid: in a grid every <b> inside the step text would become its own cell. */
+.steps li{position:relative;min-height:28px;padding-left:40px;counter-increment:step}
+.steps li::before{content:counter(step);position:absolute;left:0;top:-2px}
+.steps b{font-weight:600}
+.tip{margin:18px 0 0;padding:12px 14px;border-radius:12px;background:var(--ui-surface-soft);color:var(--ui-muted);font-size:14px}
+@media (max-width:860px){.chapter{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span id="progress"></span></div>
+<header class="bar">
+  <span class="brand">Panduan barapp</span>
+  <details class="toc">
+    <summary>Daftar isi</summary>
+    <nav aria-label="Daftar isi">
+      <a href="#tamu"><b>1</b>Tambah tamu baru</a>
+      <a href="#duduk"><b>2</b>Dudukkan &amp; selesaikan tamu</a>
+      <a href="#reservasi"><b>3</b>Bikin &amp; dudukkan reservasi</a>
+      <a href="#ringkasan"><b>4</b>Pantau ringkasan &amp; riwayat</a>
+      <a href="#rekap"><b>5</b>Lihat rekap bulanan</a>
+      <a href="#seating"><b>6</b>Atur Seating Time</a>
+    </nav>
+  </details>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <p class="eyebrow">Panduan pengguna</p>
+    <h1>Cara pakai barapp</h1>
+    <p class="lead">Video singkat untuk pekerjaan sehari-hari. Tekan ▶ untuk menonton. Langkah-langkahnya juga ditulis, jadi gampang diikuti dari HP.</p>
+    <ol class="chapters">
+      <li><a href="#tamu"><b>1</b><span>Tambah tamu baru</span><small>0:39</small></a></li>
+      <li><a href="#duduk"><b>2</b><span>Dudukkan &amp; selesaikan tamu</span><small>0:41</small></a></li>
+      <li><a href="#reservasi"><b>3</b><span>Bikin &amp; dudukkan reservasi</span><small>1:05</small></a></li>
+      <li><a href="#ringkasan"><b>4</b><span>Pantau ringkasan &amp; riwayat</span><small>0:42</small></a></li>
+      <li><a href="#rekap"><b>5</b><span>Lihat rekap bulanan</span><small>0:46</small></a></li>
+      <li><a href="#seating"><b>6</b><span>Atur Seating Time</span><small>0:32</small></a></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="guest-ops">
+    <div class="group-head">
+      <p class="eyebrow">Untuk tim Service</p>
+      <h2 id="guest-ops">Guest Operational</h2>
+      <p>Antrean, reservasi, dan rekap tamu.</p>
+    </div>
+
+    <article class="chapter" id="tamu">
+      <div class="clip">
+        <video src="user-guide/tamu.mp4" preload="none" playsinline aria-label="Video: Tambah tamu baru"></video>
+        <button class="cover" type="button" aria-label="Putar video Tambah tamu baru">
+          <span class="cover-eyebrow">barapp · Guest Operational</span>
+          <span class="cover-title">Tambah tamu baru</span>
+          <span class="cover-sub">Catat tamu yang datang ke antrean</span>
+          <span class="play" aria-hidden="true"></span>
+          <span class="time">0:39</span>
+        </button>
+      </div>
+      <div class="text">
+        <p class="eyebrow">Bab 1</p>
+        <h3>Tambah tamu baru</h3>
+        <p class="sub">Catat tamu yang datang ke antrean.</p>
+        <ol class="steps">
+          <li>Tekan tombol <b>+</b> di pojok kanan bawah, lalu pilih <b>Tambah Tamu</b>.</li>
+          <li>Tulis nama tamu.</li>
+          <li>Atur jumlah orang dengan tombol <b>−</b> dan&nbsp;<b>+</b>.</li>
+          <li>Pilih area duduk: <b>Smoking</b> atau <b>Non&nbsp;Smoking</b>.</li>
+          <li>Tekan <b>Simpan tamu</b>. Tamu langsung masuk antrean dengan nomor urut otomatis.</li>
+        </ol>
+        <p class="tip">Angka di halaman utama menunjukkan total tamu, yang menunggu, dan yang sudah selesai.</p>
+      </div>
+    </article>
+
+    <article class="chapter" id="duduk">
+      <div class="clip">
+        <video src="user-guide/duduk.mp4" preload="none" playsinline aria-label="Video: Dudukkan dan selesaikan tamu"></video>
+        <button class="cover" type="button" aria-label="Putar video Dudukkan dan selesaikan tamu">
+          <span class="cover-eyebrow">barapp · Guest Operational</span>
+          <span class="cover-title">Dudukkan &amp; selesaikan tamu</span>
+          <span class="cover-sub">Dari antrean sampai kunjungan selesai</span>
+          <span class="play" aria-hidden="true"></span>
+          <span class="time">0:41</span>
+        </button>
+      </div>
+      <div class="text">
+        <p class="eyebrow">Bab 2</p>
+        <h3>Dudukkan &amp; selesaikan tamu</h3>
+        <p class="sub">Dari antrean sampai kunjungan selesai.</p>
+        <ol class="steps">
+          <li>Buka daftar antrean lewat <b>Lihat semua</b>.</li>
+          <li>Meja sudah siap? Tekan <b>Duduk</b> di kartu tamu.</li>
+          <li>Isi nomor meja, lalu tekan <b>Ya, dudukkan</b>.</li>
+          <li>Tamu pindah ke tab <b>Duduk</b>, lengkap dengan sisa Seating Time.</li>
+          <li>Tamu sudah pulang? Tekan <b>Selesaikan</b>. Kunjungannya tercatat di tab <b>Selesai</b>.</li>
+        </ol>
+      </div>
+    </article>
+
+    <article class="chapter" id="reservasi">
+      <div class="clip">
+        <video src="user-guide/reservasi.mp4" preload="none" playsinline aria-label="Video: Bikin dan dudukkan reservasi"></video>
+        <button class="cover" type="button" aria-label="Putar video Bikin dan dudukkan reservasi">
+          <span class="cover-eyebrow">barapp · Guest Operational</span>
+          <span class="cover-title">Bikin &amp; dudukkan reservasi</span>
+          <span class="cover-sub">Pesan tempat, lalu sambut saat tamunya datang</span>
+          <span class="play" aria-hidden="true"></span>
+          <span class="time">1:05</span>
+        </button>
+      </div>
+      <div class="text">
+        <p class="eyebrow">Bab 3</p>
+        <h3>Bikin &amp; dudukkan reservasi</h3>
+        <p class="sub">Pesan tempat, lalu sambut saat tamunya datang.</p>
+        <ol class="steps">
+          <li>Tekan <b>+ Reservasi</b> di halaman utama.</li>
+          <li>Isi nama dan jumlah orang.</li>
+          <li>Pilih tanggal dan jam datang.</li>
+          <li>Tambahkan catatan kalau perlu, lalu tekan <b>Simpan reservasi</b>. Reservasinya muncul di kalender.</li>
+          <li>Hari H tamunya datang? Buka <b>Hari ini</b>, tekan <b>Dudukkan</b>, isi nomor meja, lalu <b>Konfirmasi duduk</b>.</li>
+        </ol>
+        <p class="tip">Tamu reservasi yang sudah duduk otomatis masuk ke daftar tamu.</p>
+      </div>
+    </article>
+
+    <article class="chapter" id="ringkasan">
+      <div class="clip">
+        <video src="user-guide/ringkasan.mp4" preload="none" playsinline aria-label="Video: Pantau ringkasan dan riwayat"></video>
+        <button class="cover" type="button" aria-label="Putar video Pantau ringkasan dan riwayat">
+          <span class="cover-eyebrow">barapp · Guest Operational</span>
+          <span class="cover-title">Pantau ringkasan &amp; riwayat</span>
+          <span class="cover-sub">Lihat ramai-sepinya tamu dari hari ke hari</span>
+          <span class="play" aria-hidden="true"></span>
+          <span class="time">0:42</span>
+        </button>
+      </div>
+      <div class="text">
+        <p class="eyebrow">Bab 4</p>
+        <h3>Pantau ringkasan &amp; riwayat</h3>
+        <p class="sub">Lihat ramai-sepinya tamu dari hari ke hari.</p>
+        <ol class="steps">
+          <li>Tekan ikon kalender di halaman utama.</li>
+          <li>Pilih tanggal awal dan akhir, lalu tekan <b>Terapkan rentang</b>. Semua angka ikut rentang itu.</li>
+          <li>Grafik <b>Tren Kunjungan</b> menunjukkan tamu per hari. Ganti tampilannya ke <b>Jumlah Nama</b> atau <b>Pack</b>.</li>
+          <li>Cari tamu yang pernah datang: tombol <b>+</b>, pilih <b>Riwayat</b>, lalu ketik namanya.</li>
+        </ol>
+      </div>
+    </article>
+
+    <article class="chapter" id="rekap">
+      <div class="clip">
+        <video src="user-guide/rekap.mp4" preload="none" playsinline aria-label="Video: Lihat rekap bulanan"></video>
+        <button class="cover" type="button" aria-label="Putar video Lihat rekap bulanan">
+          <span class="cover-eyebrow">barapp · Guest Operational</span>
+          <span class="cover-title">Lihat rekap bulanan</span>
+          <span class="cover-sub">Jumlah tamu dan reservasi selama sebulan</span>
+          <span class="play" aria-hidden="true"></span>
+          <span class="time">0:46</span>
+        </button>
+      </div>
+      <div class="text">
+        <p class="eyebrow">Bab 5</p>
+        <h3>Lihat rekap bulanan</h3>
+        <p class="sub">Jumlah tamu dan reservasi selama sebulan.</p>
+        <ol class="steps">
+          <li>Tekan tombol <b>+</b>, lalu pilih <b>Rekap Bulanan</b>.</li>
+          <li>Grafik menunjukkan jam ramai tamu yang menunggu. Ganti ke <b>Pack</b> atau <b>Lama tunggu</b>.</li>
+          <li>Kotak di bawahnya menghitung tamu menurut cara masuk. Tekan kotak untuk melihat daftar tamunya.</li>
+          <li>Reservasi yang sudah lewat harinya perlu dijawab: tekan <b>Datang</b> atau <b>Tidak datang</b>, lalu <b>OK</b>.</li>
+          <li>Butuh laporan? Tekan <b>Download Excel</b>.</li>
+        </ol>
+      </div>
+    </article>
+
+    <article class="chapter" id="seating">
+      <div class="clip">
+        <video src="user-guide/seating.mp4" preload="none" playsinline aria-label="Video: Atur Seating Time"></video>
+        <button class="cover" type="button" aria-label="Putar video Atur Seating Time">
+          <span class="cover-eyebrow">barapp · Guest Operational</span>
+          <span class="cover-title">Atur Seating Time</span>
+          <span class="cover-sub">Batas waktu duduk tamu di kartu antrean</span>
+          <span class="play" aria-hidden="true"></span>
+          <span class="time">0:32</span>
+        </button>
+      </div>
+      <div class="text">
+        <p class="eyebrow">Bab 6</p>
+        <h3>Atur Seating Time</h3>
+        <p class="sub">Batas waktu duduk tamu di kartu antrean.</p>
+        <ol class="steps">
+          <li>Buka <b>Pengaturan</b> dari menu samping.</li>
+          <li>Tekan <b>−</b> atau <b>+</b> untuk mengubah durasinya, dalam menit.</li>
+          <li>Tekan <b>Simpan</b>.</li>
+          <li>Sisa waktunya tampil di kartu tamu yang sedang duduk.</li>
+        </ol>
+      </div>
+    </article>
+  </section>
+</main>
+
+<script>
+(function () {
+  var bar = document.getElementById('progress');
+  function progress() {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = (max > 0 ? window.scrollY / max * 100 : 0) + '%';
+  }
+  window.addEventListener('scroll', progress, { passive: true });
+  progress();
+
+  // The table of contents closes after a pick or Escape.
+  var toc = document.querySelector('.toc');
+  toc.querySelectorAll('a').forEach(function (link) {
+    link.addEventListener('click', function () { toc.open = false; });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && toc.open) { toc.open = false; toc.querySelector('summary').focus(); }
+  });
+
+  // A clip downloads only when its cover is pressed (preload="none" saves mobile data).
+  // Controls come with it: a covered video with controls could be tabbed to and played unseen.
+  var videos = [].slice.call(document.querySelectorAll('.clip video'));
+  document.querySelectorAll('.cover').forEach(function (cover) {
+    cover.addEventListener('click', function () {
+      var video = cover.parentNode.querySelector('video');
+      video.controls = true;
+      cover.hidden = true;
+      video.focus();
+      var playing = video.play();
+      if (playing) playing.catch(function () {}); // the native controls stay, so the user can press play again
+    });
+  });
+  // One clip at a time.
+  videos.forEach(function (video) {
+    video.addEventListener('play', function () {
+      videos.forEach(function (other) { if (other !== video) other.pause(); });
+    });
+  });
+})();
+</script>
+</body>
+</html>
