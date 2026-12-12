@@ -23,7 +23,7 @@ test('app styles ship as a single stylesheet', () => {
 test('shared and lazy-loaded styles stay separate files', () => {
   assert.match(read('assets/js/app.js'), /assets\/css\/user-guide\.css/, 'app.js loads the guide stylesheet on demand');
   assert.ok(fs.existsSync(path.join(root, 'assets/css/user-guide.css')));
-  assert.match(read('assets/user-guide-guest-operational.html'), /css\/visual-tokens\.css/, 'the embedded guide reuses shared tokens');
+  assert.match(read('assets/user-guide.html'), /css\/visual-tokens\.css/, 'the embedded guide reuses shared tokens');
   assert.ok(fs.existsSync(path.join(root, 'assets/css/visual-tokens.css')));
 });
 

@@ -5,8 +5,8 @@
 
   const frame = document.createElement('iframe');
   frame.className = 'ug-frame';
-  frame.title = 'Panduan Guest Operational';
-  frame.src = 'assets/user-guide-guest-operational.html';
+  frame.title = 'Panduan Pengguna';
+  frame.src = 'assets/user-guide.html';
   frame.setAttribute('scrolling', 'auto');
 
   root.replaceChildren(frame);
