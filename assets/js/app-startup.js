@@ -163,6 +163,7 @@ async function initializeWorkspace(event, switchingContext) {
     try { await window.StockOpnameUI?.initialize(supabaseClient,authContext); } catch(error) { console.warn("Stock Opname unavailable:",error.message); }
     if(!isCurrent()) return;
     applyRoleNavigation();
+    renderDashboardGreeting();
     if(canAccessGuestOperations()) {
       const remoteState=await window.GuestOpsService.initialize(supabaseClient,authContext.workspaceId);
       if(!isCurrent()) return;

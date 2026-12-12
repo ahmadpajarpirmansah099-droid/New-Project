@@ -189,6 +189,26 @@ function setWorkspaceHeader(page) {
   meta.textContent = context?.isGlobalDeveloper ? (context.workspaceName || 'OUTLET') + ' · ' + (context.activeDivisionName || '') : 'ADMIN WORKSPACE';
 }
 
+// The active outlet's logo replaces the greeting text; an outlet without one, or a logo that fails to load, keeps the text.
+// shortcut: logos ship in assets/images/outlets and match by outlet name, so a new or renamed outlet needs its file listed here; move to a workspaces column if outlets should upload their own.
+function renderDashboardGreeting() {
+  const title = $('dashboardGreeting');
+  if (!title) return;
+  const outletName = window.AppAuth?.getContext()?.workspaceName || '';
+  const key = outletName.toLowerCase().replace(/[^a-z]/g, '');
+  const file = ['lazy-jennie', 'mannaka', 'rumah-sejoli'].find(name => key.includes(name.replace(/-/g, '')));
+  if (!file) {
+    title.textContent = 'Selamat datang.';
+    return;
+  }
+  const logo = document.createElement('img');
+  logo.className = 'greeting-logo';
+  logo.alt = outletName;
+  logo.onerror = () => { if (logo.isConnected) title.textContent = 'Selamat datang.'; };
+  logo.src = 'assets/images/outlets/' + file + '.png';
+  title.replaceChildren(logo);
+}
+
 const GUEST_OPERATION_PAGES = ['dashboard', 'waiting', 'history', 'reservations', 'recap', 'recap-list', 'settings'];
 
 function canAccessGuestOperations() {
