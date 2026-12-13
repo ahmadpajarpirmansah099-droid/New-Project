@@ -11553,6 +11553,15 @@ button, input, select, textarea { font-family: var(--ui-font); }
 @media (max-width: 899px) {
   #page-dashboard > .greeting .greeting-logo { height: 40px; }
 }
+/* Outlet logos in the "Ganti outlet/divisi" picker (outletLabel in auth.js). */
+.scope-outlet-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 24px;
+  object-fit: contain;
+  object-position: left center;
+}
 
 
 /* Gentle hover feedback on master-data cards and controls for mouse users. */

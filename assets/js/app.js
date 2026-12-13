@@ -189,15 +189,13 @@ function setWorkspaceHeader(page) {
   meta.textContent = context?.isGlobalDeveloper ? (context.workspaceName || 'OUTLET') + ' · ' + (context.activeDivisionName || '') : 'ADMIN WORKSPACE';
 }
 
-// The active outlet's logo replaces the greeting text; an outlet without one, or a logo that fails to load, keeps the text.
-// shortcut: logos ship in assets/images/outlets and match by outlet name, so a new or renamed outlet needs its file listed here; move to a workspaces column if outlets should upload their own.
+// The active outlet's logo (AppAuth.outletLogoSrc) replaces the greeting text; an outlet without one, or a logo that fails to load, keeps the text.
 function renderDashboardGreeting() {
   const title = $('dashboardGreeting');
   if (!title) return;
   const outletName = window.AppAuth?.getContext()?.workspaceName || '';
-  const key = outletName.toLowerCase().replace(/[^a-z]/g, '');
-  const file = ['lazy-jennie', 'mannaka', 'rumah-sejoli'].find(name => key.includes(name.replace(/-/g, '')));
-  if (!file) {
+  const src = window.AppAuth?.outletLogoSrc?.(outletName);
+  if (!src) {
     title.textContent = 'Selamat datang.';
     return;
   }
@@ -205,7 +203,7 @@ function renderDashboardGreeting() {
   logo.className = 'greeting-logo';
   logo.alt = outletName;
   logo.onerror = () => { if (logo.isConnected) title.textContent = 'Selamat datang.'; };
-  logo.src = 'assets/images/outlets/' + file + '.png';
+  logo.src = src;
   title.replaceChildren(logo);
 }
 
