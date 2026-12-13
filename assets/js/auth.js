@@ -114,6 +114,25 @@
       menu.style.maxHeight=Math.max(96,spaceBelow)+'px';
     }
   }
+  // shortcut: logos ship in assets/images/outlets and match by outlet name, so a new or renamed outlet needs its file listed here; move to a workspaces column if outlets should upload their own.
+  function outletLogoSrc(outletName) {
+    const key=String(outletName||'').toLowerCase().replace(/[^a-z]/g,'');
+    const file=['lazy-jennie','mannaka','rumah-sejoli'].find((name)=>key.includes(name.replace(/-/g,'')));
+    return file?'assets/images/outlets/'+file+'.png':'';
+  }
+  // The outlet picker shows the logo in place of the name; alt keeps the name for screen readers, and a failed load shows the name.
+  function outletLabel(name) {
+    const text=document.createElement('span');
+    text.textContent=name;
+    const src=outletLogoSrc(name);
+    if(!src)return text;
+    const logo=document.createElement('img');
+    logo.className='scope-outlet-logo';
+    logo.alt=name;
+    logo.onerror=()=>logo.replaceWith(text);
+    logo.src=src;
+    return logo;
+  }
   function renderScopeMenu(type, items, selectedId) {
     const menu=$(type==='outlet'?'workspaceOutletMenu':'workspaceDivisionMenu');
     if(!menu)return;
@@ -131,7 +150,7 @@
       check.className='scope-dropdown-check';
       check.setAttribute('aria-hidden','true');
       check.textContent=item.id===selectedId?'✓':'';
-      option.append(label,check);
+      option.append(type==='outlet'?outletLabel(item.name):label,check);
       menu.appendChild(option);
     });
   }
@@ -145,7 +164,7 @@
       return;
     }
     wrap.hidden=false;
-    $('workspaceOutletValue').textContent=authContext.workspaceName||'Pilih outlet';
+    $('workspaceOutletValue').replaceChildren(outletLabel(authContext.workspaceName||'Pilih outlet'));
     $('workspaceDivisionValue').textContent=authContext.activeDivisionName||'Pilih divisi';
     renderScopeMenu('outlet',authContext.workspaces,authContext.workspaceId);
     renderScopeMenu('division',authContext.divisions,authContext.activeDivisionId);
@@ -522,6 +541,7 @@
     signOut: handleLogout,
     getClient: function () { return supabaseClient; },
     getContext: function () { return authContext; },
+    outletLogoSrc,
     markReady,
     failActivation
   };

@@ -10,6 +10,9 @@ const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const match = read('assets/js/app.js').match(/function renderDashboardGreeting\(\) \{[\s\S]*?\n\}/);
 assert.ok(match, 'renderDashboardGreeting must exist in app.js');
+const auth = read('assets/js/auth.js');
+const authHelpers = auth.slice(auth.indexOf('  function outletLogoSrc('), auth.indexOf('  function renderScopeMenu('));
+assert.ok(authHelpers.includes('function outletLabel('), 'outlet logo helpers must exist in auth.js');
 
 // Stand-in for the greeting <h1>: setting textContent drops its child nodes, like the DOM does.
 class Title {
@@ -32,13 +35,23 @@ function setup() {
     document: { createElement: (tag) => ({ tagName: tag.toUpperCase(), isConnected: false }) },
     window: { AppAuth: { getContext: () => state.context } }
   });
-  vm.runInContext(match[0], runtime);
+  vm.runInContext(authHelpers + match[0], runtime);
+  runtime.window.AppAuth.outletLogoSrc = runtime.outletLogoSrc;
   const render = (workspaceName) => {
     state.context = { workspaceName };
     vm.runInContext('renderDashboardGreeting()', runtime);
     return title;
   };
   return { title, render };
+}
+
+// The outlet picker's label, built by auth.js with stand-in DOM nodes.
+function pickerLabel(name) {
+  const runtime = vm.createContext({
+    document: { createElement: (tag) => ({ tagName: tag.toUpperCase(), replaceWith(node) { this.replacedBy = node; } }) }
+  });
+  vm.runInContext(authHelpers, runtime);
+  return runtime.outletLabel(name);
 }
 
 test('each outlet shows its own logo, and the file ships with the app', () => {
@@ -74,4 +87,27 @@ test('a logo that fails to load falls back to the text, but a late error from th
 test('the greeting starts as text and is refreshed on every login and outlet switch', () => {
   assert.match(read('index.html'), /<h1 id="dashboardGreeting">Selamat datang\.<\/h1>/);
   assert.match(read('assets/js/app-startup.js'), /applyRoleNavigation\(\);\s*renderDashboardGreeting\(\);/);
+});
+
+test('the outlet picker shows the logo with the name as alt text, and the name if the logo fails', () => {
+  const logo = pickerLabel('Rumah Sejoli');
+  assert.equal(logo.tagName, 'IMG');
+  assert.equal(logo.className, 'scope-outlet-logo');
+  assert.equal(logo.src, 'assets/images/outlets/rumah-sejoli.png');
+  assert.equal(logo.alt, 'Rumah Sejoli');
+  logo.onerror();
+  assert.equal(logo.replacedBy.tagName, 'SPAN');
+  assert.equal(logo.replacedBy.textContent, 'Rumah Sejoli');
+});
+
+test('the outlet picker keeps the name for an outlet without a logo', () => {
+  const label = pickerLabel('Outlet Baru');
+  assert.equal(label.tagName, 'SPAN');
+  assert.equal(label.textContent, 'Outlet Baru');
+});
+
+test('outlet rows and the chosen outlet use the logo label, divisions stay text', () => {
+  assert.match(auth, /option\.append\(type==='outlet'\?outletLabel\(item\.name\):label,check\)/);
+  assert.match(auth, /\$\('workspaceOutletValue'\)\.replaceChildren\(outletLabel\(/);
+  assert.match(auth, /\$\('workspaceDivisionValue'\)\.textContent=/);
 });
