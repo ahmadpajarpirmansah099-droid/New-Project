@@ -9,7 +9,8 @@ file="$dir/barapp-$(date +%F).dump"
 mkdir -p "$dir"
 chmod 700 "$dir"
 
-# auth holds staff logins; public + private hold the app data. Supabase Storage is unused, so no files to copy.
+# auth holds staff logins; public + private hold the app data. Not in here: the voucher Vault keys,
+# the voucher-templates Storage files and the pg_cron jobs; README.md says how they come back.
 pg_dump -w -Fc -n public -n private -n auth -f "$file.tmp" \
   "host=aws-0-ap-southeast-1.pooler.supabase.com port=5432 user=postgres.niwapjafzaizlnenuyui dbname=postgres"
 mv "$file.tmp" "$file"
