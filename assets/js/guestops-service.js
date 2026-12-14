@@ -195,15 +195,18 @@
     }, generation);
   }
 
+  // Startup reads the 60-day guest window and every reservation, since the reservation
+  // calendar can open any past month. The 30 s refresh passes `since` and re-reads only
+  // from that day on; older rows keep their startup copy until the page is reloaded.
+  // shortcut: startup still reads every reservation ever made; load calendar months on demand once that gets slow.
   async function load(options) {
     requireReady();
     const guard = await assertWorkspaceSession();
-    const windowStart = loadWindowStart();
+    const since = options?.since || null;
+    const windowStart = since || loadWindowStart();
     const [guestRows, reservationRows, settingResult] = await Promise.all([
       loadGuestRows(windowStart, null, guard.generation),
-      // The reservation calendar can open any past month, so every reservation is read.
-      // shortcut: each 30 s refresh re-reads them all; load a date window once that gets slow.
-      loadReservationRows(null, null, guard.generation),
+      loadReservationRows(since, null, guard.generation),
       client.from('workspace_settings')
         .select('setting_value')
         .eq('workspace_id', workspaceId)
@@ -215,7 +218,7 @@
     await assertWorkspaceSession(guard.generation);
 
     const windowEnd = dayString(new Date());
-    if (options?.merge) {
+    if (since) {
       markLoadedRange(windowStart, windowEnd);
     } else {
       loadedRanges = [{ start: windowStart, end: windowEnd }];
@@ -224,7 +227,7 @@
     const versionsFrom = rows => new Map((rows || [])
       .filter(row => row.updated_at)
       .map(row => [row.id, Date.parse(row.updated_at)]));
-    if (options?.merge) {
+    if (since) {
       versionsFrom(guestRows).forEach((value, id) => guestVersions.set(id, value));
       versionsFrom(reservationRows).forEach((value, id) => reservationVersions.set(id, value));
     } else {
@@ -253,7 +256,7 @@
       const record = reservationRecord(reservation);
       return [reservation.id, recordFingerprint(record)];
     }));
-    if (options?.merge) {
+    if (since) {
       freshGuestRows.forEach((value, id) => persistedGuestRows.set(id, value));
       freshReservationRows.forEach((value, id) => persistedReservationRows.set(id, value));
     } else {
@@ -311,17 +314,17 @@
       reservation.guestId = guest.id;
     });
 
-    guestRows.forEach(row => {
-      if (row.updated_at) guestVersions.set(row.id, Date.parse(row.updated_at));
-    });
-    reservationRows.forEach(row => {
-      if (row.updated_at) reservationVersions.set(row.id, Date.parse(row.updated_at));
-    });
-    guests.forEach(guest => {
+    // Track only rows not tracked yet. A row already on screen keeps the version of the copy
+    // it shows; a newer version here would let a save of that older copy overwrite newer data.
+    guests.forEach((guest, index) => {
+      if (persistedGuestRows.has(guest.id)) return;
       persistedGuestRows.set(guest.id, recordFingerprint(guestRecord(guest)));
+      if (guestRows[index].updated_at) guestVersions.set(guest.id, Date.parse(guestRows[index].updated_at));
     });
-    reservations.forEach(reservation => {
+    reservations.forEach((reservation, index) => {
+      if (persistedReservationRows.has(reservation.id)) return;
       persistedReservationRows.set(reservation.id, recordFingerprint(reservationRecord(reservation)));
+      if (reservationRows[index].updated_at) reservationVersions.set(reservation.id, Date.parse(reservationRows[index].updated_at));
     });
     return guests;
   }
@@ -421,6 +424,12 @@
     return ids.filter(id => current.get(id) !== versions.get(id));
   }
 
+  function staleWriteError() {
+    const conflict = new Error('Data sudah diubah di perangkat lain.');
+    conflict.code = 'stale_write';
+    return conflict;
+  }
+
   function persist(state) {
     requireReady();
     const requestedGeneration = serviceGeneration;
@@ -444,11 +453,7 @@
       const stale =
         (await staleRowIds('reservations', changedReservations, reservationVersions)).length +
         (await staleRowIds('guests', changedGuests, guestVersions)).length;
-      if (stale) {
-        const conflict = new Error('Data sudah diubah di perangkat lain.');
-        conflict.code = 'stale_write';
-        throw conflict;
-      }
+      if (stale) throw staleWriteError();
       if (changedReservations.length) {
         const stamp = new Date().toISOString();
         const rows = changedReservations.map(record => ({ ...record, updated_at: stamp }));
@@ -564,6 +569,9 @@
 
     const guard = await assertWorkspaceSession();
     const record = guestRecord(guest);
+    // The refresh skips days before yesterday, so this copy can be older than the database's;
+    // the RPC writes name, pack and phone together and would undo another device's correction.
+    if ((await staleRowIds('guests', [record], guestVersions)).length) throw staleWriteError();
     const { error } = await client.rpc('correct_guest_with_reason', {
       p_guest_id: record.id,
       p_guest_name: record.guest_name,
