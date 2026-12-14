@@ -559,8 +559,14 @@ async function confirmSeatReservation(event, id) {
   const form = event.target;
   const submitButton = event.submitter || form.querySelector('button[type="submit"]');
   const restoreButton = beginGuestActionLoading(submitButton);
+  // Later saves wait until this seating is on screen. A save that copied the screen while the
+  // reservation still showed pending would write it back as pending over the seating.
+  const earlierSaves = remoteSaveQueue;
+  let seatingDone;
+  remoteSaveQueue = new Promise(resolve => { seatingDone = resolve; });
 
   try {
+    await earlierSaves;
     const result = await window.GuestOpsService.seatReservation(id, table);
     const guest = {
       ...result.guest,
@@ -590,6 +596,7 @@ async function confirmSeatReservation(event, id) {
     toast(error.message || 'Tamu belum berhasil didudukkan. Coba lagi.');
     return false;
   } finally {
+    seatingDone();
     reservationSeatInFlight.delete(id);
     restoreButton();
   }

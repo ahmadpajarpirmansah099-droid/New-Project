@@ -92,6 +92,24 @@ test('legacy over-capacity reservation can be corrected before seating', async (
   assert.equal(t.seats(), 1);
 });
 
+test('a save made while a seating is in flight waits until the seating is on screen', async () => {
+  const t = runtime();
+  t.reservation.pack = 4;
+  let finishSeat;
+  const saved = [];
+  t.context.GuestOpsService.seatReservation = () => new Promise(resolve => { finishSeat = resolve; });
+  t.context.GuestOpsService.persist = async state => { saved.push(state.reservations[0].status); };
+
+  const seating = t.context.confirmSeatReservation(t.event(), t.reservation.id);
+  const saving = t.context.save();
+  await new Promise(resolve => setImmediate(resolve));
+  finishSeat({ guest: { id: 'seated-guest', ticket: 'WL-002' }, reservation: { status: 'seated' } });
+  assert.equal(await seating, true);
+  await saving;
+  // A copy taken while the reservation still showed pending would write it back over the seating.
+  assert.deepEqual(saved, ['seated']);
+});
+
 test('adding and correcting a guest both accept 100 pack and reject 101', async () => {
   const t = runtime();
   t.context.openAdd();
