@@ -22,6 +22,14 @@ function guestRow(id, day) {
   };
 }
 
+function reservationRow(id, day) {
+  return {
+    id, code: 'RSV-001', reservation_date: day, reservation_time: '19:00:00', guest_name: 'Tamu Reservasi',
+    pack: 2, phone: null, smoking: null, note: null, table_label: null, status: 'pending',
+    created_at: day + 'T01:00:00+00:00', updated_at: day + 'T01:00:00+00:00'
+  };
+}
+
 function createRuntime() {
   const calls = [];
   const rows = { guests: [], reservations: [], workspace_settings: [] };
@@ -72,8 +80,8 @@ function createRuntime() {
         if (filter.lte !== undefined && !(value <= filter.lte)) return false;
         return true;
       }));
-      // Match the database API's 1,000-row response limit for guest reads.
-      if (this.table === 'guests') data = data.slice(this.rangeStart || 0, Math.min((this.rangeEnd ?? 999) + 1, (this.rangeStart || 0) + 1000));
+      // Match the database API's 1,000-row response limit.
+      data = data.slice(this.rangeStart || 0, Math.min((this.rangeEnd ?? 999) + 1, (this.rangeStart || 0) + 1000));
       return Promise.resolve({ data, error: null }).then(resolve, reject);
     }
   }
@@ -388,6 +396,43 @@ test('A normal save records its own version so the next save is not blocked', as
   assert.equal(saved.status, 'done');
 });
 
+test('A correction records its new version so the next save on that guest is not blocked', async () => {
+  const { runtime, client, rows } = createRuntime();
+  rows.guests.push(guestRow('guest-1', dayKey(new Date())));
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+
+  // What the correction RPC does in the database: new name, new updated_at.
+  rows.guests[0].guest_name = 'Nama Baru';
+  rows.guests[0].updated_at = new Date(Date.now() + 1000).toISOString();
+  state.guests[0].name = 'Nama Baru';
+  await runtime.GuestOpsService.correctGuest(state.guests[0], 'Nama salah ketik');
+
+  state.guests[0].status = 'seated';
+  state.guests[0].tableLabel = 'A1';
+  await runtime.GuestOpsService.persist(state);
+  assert.equal(rows.guests.filter(row => row.id === 'guest-1').pop().status, 'seated');
+});
+
+test('Seating a reservation records its new version so the next save on it is not blocked', async () => {
+  const { runtime, client, rows, setReservationSeatResponse } = createRuntime();
+  rows.reservations.push(reservationRow('reservation-1', dayKey(new Date())));
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+
+  // What the seat RPC does in the database: the reservation is seated with a new updated_at.
+  Object.assign(rows.reservations[0], { status: 'seated', table_label: 'A1', updated_at: new Date(Date.now() + 1000).toISOString() });
+  setReservationSeatResponse({
+    created: true,
+    guest: { ...guestRow('guest-1', rows.reservations[0].reservation_date), workspace_id: 'workspace-1', reservation_id: 'reservation-1', status: 'seated', table_label: 'A1' },
+    reservation: { ...rows.reservations[0], workspace_id: 'workspace-1' }
+  });
+  const seated = await runtime.GuestOpsService.seatReservation('reservation-1', 'A1');
+  Object.assign(state.reservations[0], { status: seated.reservation.status, table: seated.reservation.table });
+
+  state.reservations[0].note = 'Minta dekat jendela';
+  await runtime.GuestOpsService.persist(state);
+  assert.equal(rows.reservations.filter(row => row.id === 'reservation-1').pop().note, 'Minta dekat jendela');
+});
+
 test('Only recent guests load by default and older history stays tracked once fetched', async () => {
   const { runtime, client, rows, calls } = createRuntime();
   const today = new Date();
@@ -443,6 +488,19 @@ test('Guest list and date range keep waiting guests past the 1,000-row API limit
   const refreshed = await runtime.GuestOpsService.load({ merge: true });
   assert.equal(refreshed.guests.length, 1020);
   assert.equal(refreshed.guests.at(-1).ticket, 'WL-058');
+});
+
+test('Reservations past the 1,000-row API limit still load, newest included', async () => {
+  const { runtime, client, rows, calls } = createRuntime();
+  const today = dayKey(new Date());
+  for (let i = 1; i <= 1001; i++) rows.reservations.push(reservationRow('reservation-' + i, today));
+
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+  assert.equal(state.reservations.length, 1001);
+  assert.equal(state.reservations.at(-1).id, 'reservation-1001');
+
+  await runtime.GuestOpsService.loadRange(today, today);
+  assert.deepEqual(calls.filter(call => call.table === 'reservations' && call.operation === 'range').map(call => call.start), [0, 1000, 0, 1000]);
 });
 
 test('Guest Operations blocks initialization when auth context points to another workspace', async () => {

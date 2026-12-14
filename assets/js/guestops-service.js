@@ -155,39 +155,55 @@
     return load();
   }
 
-  async function loadGuestRows(start, end, generation) {
+  // The database API returns at most 1,000 rows per request, so lists are read
+  // page by page. The order must end on id, or a row can land on two pages or none.
+  async function readAllPages(buildQuery, generation) {
     const pageSize = 1000;
     const rows = [];
     for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await buildQuery().range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < pageSize) return rows;
+      // Checked before each next page; the caller checks once more after the last one.
+      await assertWorkspaceSession(generation);
+    }
+  }
+
+  function loadGuestRows(start, end, generation) {
+    return readAllPages(() => {
       let query = client.from('guests')
         .select('id,ticket,service_date,guest_name,pack,phone,smoking,status,created_at,resolved_at,seated_at,table_label,reservation_id,updated_at')
         .eq('workspace_id', workspaceId)
         .gte('service_date', start);
       if (end) query = query.lte('service_date', end);
-      const { data, error } = await query
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(offset, offset + pageSize - 1);
-      if (error) throw error;
-      await assertWorkspaceSession(generation);
-      rows.push(...(data || []));
-      if (!data || data.length < pageSize) return rows;
-    }
+      return query.order('created_at', { ascending: true }).order('id', { ascending: true });
+    }, generation);
+  }
+
+  function loadReservationRows(start, end, generation) {
+    return readAllPages(() => {
+      let query = client.from('reservations')
+        .select('id,code,reservation_date,reservation_time,guest_name,pack,phone,smoking,note,table_label,status,created_at,updated_at')
+        .eq('workspace_id', workspaceId);
+      if (start) query = query.gte('reservation_date', start);
+      if (end) query = query.lte('reservation_date', end);
+      return query
+        .order('reservation_date', { ascending: true })
+        .order('reservation_time', { ascending: true })
+        .order('id', { ascending: true });
+    }, generation);
   }
 
   async function load(options) {
     requireReady();
     const guard = await assertWorkspaceSession();
     const windowStart = loadWindowStart();
-    const [guestRows, reservationResult, settingResult] = await Promise.all([
+    const [guestRows, reservationRows, settingResult] = await Promise.all([
       loadGuestRows(windowStart, null, guard.generation),
-      // The reservation calendar can open any past month, so this table stays
-      // unbounded. shortcut: revisit when it passes ~10k rows.
-      client.from('reservations')
-        .select('id,code,reservation_date,reservation_time,guest_name,pack,phone,smoking,note,table_label,status,created_at,updated_at')
-        .eq('workspace_id', workspaceId)
-        .order('reservation_date', { ascending: true })
-        .order('reservation_time', { ascending: true }),
+      // The reservation calendar can open any past month, so every reservation is read.
+      // shortcut: each 30 s refresh re-reads them all; load a date window once that gets slow.
+      loadReservationRows(null, null, guard.generation),
       client.from('workspace_settings')
         .select('setting_value')
         .eq('workspace_id', workspaceId)
@@ -195,7 +211,6 @@
         .maybeSingle()
     ]);
 
-    if (reservationResult.error) throw reservationResult.error;
     if (settingResult.error) throw settingResult.error;
     await assertWorkspaceSession(guard.generation);
 
@@ -211,14 +226,14 @@
       .map(row => [row.id, Date.parse(row.updated_at)]));
     if (options?.merge) {
       versionsFrom(guestRows).forEach((value, id) => guestVersions.set(id, value));
-      versionsFrom(reservationResult.data).forEach((value, id) => reservationVersions.set(id, value));
+      versionsFrom(reservationRows).forEach((value, id) => reservationVersions.set(id, value));
     } else {
       guestVersions = versionsFrom(guestRows);
-      reservationVersions = versionsFrom(reservationResult.data);
+      reservationVersions = versionsFrom(reservationRows);
     }
 
     const guests = guestRows.map(mapGuest);
-    const reservations = (reservationResult.data || []).map(mapReservation);
+    const reservations = reservationRows.map(mapReservation);
     const reservationsById = new Map(reservations.map(reservation => [reservation.id, reservation]));
 
     guests.forEach(guest => {
@@ -278,20 +293,15 @@
   async function loadRange(start, end) {
     requireReady();
     const guard = await assertWorkspaceSession();
-    const [guestRows, reservationResult] = await Promise.all([
+    const [guestRows, reservationRows] = await Promise.all([
       loadGuestRows(start, end, guard.generation),
-      client.from('reservations')
-        .select('id,code,reservation_date,reservation_time,guest_name,pack,phone,smoking,note,table_label,status,created_at,updated_at')
-        .eq('workspace_id', workspaceId)
-        .gte('reservation_date', start)
-        .lte('reservation_date', end)
+      loadReservationRows(start, end, guard.generation)
     ]);
-    if (reservationResult.error) throw reservationResult.error;
     await assertWorkspaceSession(guard.generation);
     markLoadedRange(start, end);
 
     const guests = guestRows.map(mapGuest);
-    const reservations = (reservationResult.data || []).map(mapReservation);
+    const reservations = reservationRows.map(mapReservation);
     const reservationsById = new Map(reservations.map(reservation => [reservation.id, reservation]));
     guests.forEach(guest => {
       const reservation = reservationsById.get(guest.reservationId);
@@ -304,7 +314,7 @@
     guestRows.forEach(row => {
       if (row.updated_at) guestVersions.set(row.id, Date.parse(row.updated_at));
     });
-    (reservationResult.data || []).forEach(row => {
+    reservationRows.forEach(row => {
       if (row.updated_at) reservationVersions.set(row.id, Date.parse(row.updated_at));
     });
     guests.forEach(guest => {
@@ -392,16 +402,20 @@
     return operation;
   }
 
-  // One extra read per changed table; the write itself stays a single upsert.
-  async function staleRowIds(table, records, versions) {
-    const ids = records.map(record => record.id).filter(id => versions.has(id));
-    if (!ids.length) return [];
+  async function readVersions(table, ids) {
     const { data, error } = await client.from(table)
       .select('id,updated_at')
       .eq('workspace_id', workspaceId)
       .in('id', ids);
     if (error) throw error;
-    const current = new Map((data || []).map(row => [row.id, Date.parse(row.updated_at)]));
+    return new Map((data || []).map(row => [row.id, Date.parse(row.updated_at)]));
+  }
+
+  // One extra read per changed table; the write itself stays a single upsert.
+  async function staleRowIds(table, records, versions) {
+    const ids = records.map(record => record.id).filter(id => versions.has(id));
+    if (!ids.length) return [];
+    const current = await readVersions(table, ids);
     // shortcut: the check and the write are two requests, so a save landing in
     // that gap is not detected; move the guard into the database if that matters.
     return ids.filter(id => current.get(id) !== versions.get(id));
@@ -509,6 +523,9 @@
 
       persistedGuestRows.set(guest.id, recordFingerprint(guestRecord(guest)));
       persistedReservationRows.set(reservation.id, recordFingerprint(reservationRecord(reservation)));
+      // The RPC moved updated_at; without the new versions the next save of these rows looks stale.
+      if (data.guest.updated_at) guestVersions.set(guest.id, Date.parse(data.guest.updated_at));
+      if (data.reservation.updated_at) reservationVersions.set(reservation.id, Date.parse(data.reservation.updated_at));
 
       return {
         guest,
@@ -555,8 +572,12 @@
       p_reason: normalizedReason
     });
     if (error) throw error;
+    // The RPC moved updated_at but returns nothing, so read it back for the next save's check.
+    // The correction itself is saved, so a failed read must not report it as failed.
+    const fresh = await readVersions('guests', [record.id]).catch(() => new Map());
     await assertWorkspaceSession(guard.generation);
     persistedGuestRows.set(record.id, recordFingerprint(record));
+    if (fresh.has(record.id)) guestVersions.set(record.id, fresh.get(record.id));
   }
 
   function reset() {
