@@ -67,6 +67,13 @@ function mergeGuestRows(current, fresh) {
   return Array.from(merged.values()).sort((a, b) => (a.created || 0) - (b.created || 0));
 }
 
+// The refresh re-read every reservation from `since` on, so one missing there is gone;
+// older ones were not re-read and keep their copy.
+function mergeReservationRows(current, fresh, since) {
+  const freshIds = new Set(fresh.map(reservation => reservation.id));
+  return (current || []).filter(reservation => reservation.date < since && !freshIds.has(reservation.id)).concat(fresh);
+}
+
 // The overview screens only hold a recent window; fetch an older range the
 // first time the date picker asks for one.
 async function ensureGuestHistoryRange(start, end) {
@@ -95,13 +102,16 @@ async function refreshGuestOperationalData() {
   const sessionGeneration = appSessionGeneration;
 
   try {
-    const refreshed = await window.GuestOpsService.load({ merge: true });
+    // From yesterday, so a shift past midnight and the midnight auto-close stay current.
+    const since = shiftDateKey(todayKey(), -1);
+    const refreshed = await window.GuestOpsService.load({ since });
     if (refreshToken !== guestRefreshToken || sessionGeneration !== appSessionGeneration ||
         !appDataReady || document.visibilityState !== 'visible' ||
         !isGuestOperationalPageActive() || !canAccessGuestOperations() ||
         window.GuestOpsService.isWriting?.()) return;
 
     const mergedGuests = mergeGuestRows(state.guests, refreshed.guests);
+    const mergedReservations = mergeReservationRows(state.reservations, refreshed.reservations, since);
     const currentSnapshot = JSON.stringify({
       guests: state.guests || [],
       reservations: state.reservations || [],
@@ -109,12 +119,12 @@ async function refreshGuestOperationalData() {
     });
     const refreshedSnapshot = JSON.stringify({
       guests: mergedGuests,
-      reservations: refreshed.reservations || [],
+      reservations: mergedReservations,
       settings: refreshed.settings || {}
     });
 
     state.guests = mergedGuests;
-    state.reservations = refreshed.reservations;
+    state.reservations = mergedReservations;
     state.counters = refreshed.counters;
     state.reservationCounters = refreshed.reservationCounters;
     state.settings = refreshed.settings;

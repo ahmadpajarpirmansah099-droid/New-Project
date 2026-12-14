@@ -297,7 +297,9 @@ async function saveEdit(event, id) {
   } catch (error) {
     Object.assign(guest, previous);
     console.error(error);
-    toast('Koreksi data tamu gagal disimpan. Coba lagi.','error');
+    toast(error?.code === 'stale_write'
+      ? 'Data tamu ini sudah diubah di perangkat lain. Muat ulang halaman lalu ulangi koreksi.'
+      : 'Koreksi data tamu gagal disimpan. Coba lagi.', 'error');
   }
 }
 

@@ -92,6 +92,11 @@ function createRuntime() {
     async rpc(name, args) {
       calls.push({ rpc: name, args });
       if (name === 'seat_guest_reservation') return { data: reservationSeatResponse, error: null };
+      if (name === 'correct_guest_with_reason') {
+        rows.guests.filter(row => row.id === args.p_guest_id).forEach(row => Object.assign(row, {
+          guest_name: args.p_guest_name, pack: args.p_pack, phone: args.p_phone, updated_at: new Date().toISOString()
+        }));
+      }
       return { data: name === 'next_guest_ticket' ? 'WL-001' : name === 'next_reservation_code' ? 'RSV-001' : null, error: null };
     }
   };
@@ -401,9 +406,7 @@ test('A correction records its new version so the next save on that guest is not
   rows.guests.push(guestRow('guest-1', dayKey(new Date())));
   const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
 
-  // What the correction RPC does in the database: new name, new updated_at.
-  rows.guests[0].guest_name = 'Nama Baru';
-  rows.guests[0].updated_at = new Date(Date.now() + 1000).toISOString();
+  // The mock RPC gives the row a new name and a new updated_at, like the database does.
   state.guests[0].name = 'Nama Baru';
   await runtime.GuestOpsService.correctGuest(state.guests[0], 'Nama salah ketik');
 
@@ -451,8 +454,10 @@ test('Only recent guests load by default and older history stays tracked once fe
   assert.deepEqual(Array.from(older, guest => guest.id), ['guest-old']);
   assert.equal(runtime.GuestOpsService.covers(oldDay, oldDay), true);
 
-  // The 30 s refresh only re-reads the window; fetched history must survive it.
-  await runtime.GuestOpsService.load({ merge: true });
+  // The 30 s refresh only re-reads from yesterday on; fetched history must survive it.
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  await runtime.GuestOpsService.load({ since: dayKey(yesterday) });
   assert.equal(runtime.GuestOpsService.covers(oldDay, oldDay), true);
   older[0].name = 'Nama Lama Diubah';
   state.guests.push(older[0]);
@@ -485,7 +490,7 @@ test('Guest list and date range keep waiting guests past the 1,000-row API limit
   assert.equal(older.length, 1001);
   assert.deepEqual(calls.filter(call => call.table === 'guests' && call.operation === 'range').map(call => call.start), [0, 1000, 0, 1000]);
 
-  const refreshed = await runtime.GuestOpsService.load({ merge: true });
+  const refreshed = await runtime.GuestOpsService.load({ since: today });
   assert.equal(refreshed.guests.length, 1020);
   assert.equal(refreshed.guests.at(-1).ticket, 'WL-058');
 });
@@ -501,6 +506,74 @@ test('Reservations past the 1,000-row API limit still load, newest included', as
 
   await runtime.GuestOpsService.loadRange(today, today);
   assert.deepEqual(calls.filter(call => call.table === 'reservations' && call.operation === 'range').map(call => call.start), [0, 1000, 0, 1000]);
+});
+
+test('The 30 s refresh re-reads guests and reservations only from the given day on', async () => {
+  const { runtime, client, rows } = createRuntime();
+  const day = offset => { const date = new Date(); date.setDate(date.getDate() + offset); return dayKey(date); };
+  rows.guests.push(guestRow('guest-last-week', day(-7)), guestRow('guest-yesterday', day(-1)), guestRow('guest-today', day(0)));
+  rows.reservations.push(reservationRow('reservation-last-week', day(-7)), reservationRow('reservation-next-week', day(7)));
+
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+  assert.equal(state.guests.length, 3);
+  assert.equal(state.reservations.length, 2);
+
+  const refreshed = await runtime.GuestOpsService.load({ since: day(-1) });
+  assert.deepEqual(Array.from(refreshed.guests, guest => guest.id), ['guest-yesterday', 'guest-today']);
+  assert.deepEqual(Array.from(refreshed.reservations, reservation => reservation.id), ['reservation-next-week']);
+  assert.equal(runtime.GuestOpsService.covers(day(-7), day(-7)), true);
+});
+
+test('The refresh keeps reservations before its window and drops ones gone from it', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'assets/js/app-startup.js'), 'utf8')
+    .match(/function mergeReservationRows\([\s\S]*?\n\}/);
+  assert.ok(source, 'mergeReservationRows must exist in app-startup.js');
+  const mergeReservationRows = vm.runInNewContext(source[0] + ';mergeReservationRows');
+
+  const current = [
+    { id: 'last-week', date: '2026-12-07' },
+    { id: 'moved', date: '2026-12-08' },
+    { id: 'deleted', date: '2026-12-14' }
+  ];
+  const fresh = [{ id: 'moved', date: '2026-12-15' }, { id: 'new', date: '2026-12-20' }];
+  const merged = mergeReservationRows(current, fresh, '2026-12-13');
+  assert.deepEqual(merged.map(reservation => reservation.id), ['last-week', 'moved', 'new']);
+  assert.equal(merged[1].date, '2026-12-15');
+});
+
+test('Loading an older date range cannot make a save write back an out-of-date copy', async () => {
+  const { runtime, client, rows } = createRuntime();
+  const lastWeek = new Date();
+  lastWeek.setDate(lastWeek.getDate() - 7);
+  rows.guests.push(guestRow('guest-1', dayKey(lastWeek)));
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+
+  // Another device corrects the guest. The refresh skips last week, so this tab keeps the old name.
+  Object.assign(rows.guests[0], { guest_name: 'Nama Baru', updated_at: new Date().toISOString() });
+  await runtime.GuestOpsService.loadRange(dayKey(lastWeek), dayKey(lastWeek));
+
+  await runtime.GuestOpsService.persist(state);
+  assert.equal(rows.guests.filter(row => row.id === 'guest-1').pop().guest_name, 'Nama Baru');
+
+  state.guests[0].pack = 3;
+  await assert.rejects(runtime.GuestOpsService.persist(state), error => error.code === 'stale_write');
+});
+
+test('A correction is refused when another device changed that guest first', async () => {
+  const { runtime, client, rows, calls } = createRuntime();
+  const lastWeek = new Date();
+  lastWeek.setDate(lastWeek.getDate() - 7);
+  rows.guests.push(guestRow('guest-1', dayKey(lastWeek)));
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+
+  Object.assign(rows.guests[0], { guest_name: 'Nama Baru', updated_at: new Date().toISOString() });
+  state.guests[0].pack = 3;
+  await assert.rejects(
+    runtime.GuestOpsService.correctGuest(state.guests[0], 'Pack salah'),
+    error => error.code === 'stale_write'
+  );
+  assert.equal(calls.some(call => call.rpc === 'correct_guest_with_reason'), false);
+  assert.equal(rows.guests[0].guest_name, 'Nama Baru');
 });
 
 test('Guest Operations blocks initialization when auth context points to another workspace', async () => {
