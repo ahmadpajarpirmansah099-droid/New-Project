@@ -457,7 +457,8 @@ test('Only recent guests load by default and older history stays tracked once fe
   // The 30 s refresh only re-reads from yesterday on; fetched history must survive it.
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  await runtime.GuestOpsService.load({ since: dayKey(yesterday) });
+  const refreshed = await runtime.GuestOpsService.load({ since: dayKey(yesterday) });
+  assert.equal(refreshed.track(), true);
   assert.equal(runtime.GuestOpsService.covers(oldDay, oldDay), true);
   older[0].name = 'Nama Lama Diubah';
   state.guests.push(older[0]);
@@ -574,6 +575,45 @@ test('A correction is refused when another device changed that guest first', asy
   );
   assert.equal(calls.some(call => call.rpc === 'correct_guest_with_reason'), false);
   assert.equal(rows.guests[0].guest_name, 'Nama Baru');
+});
+
+test('A refresh does not let a save write back rows it has not put on screen yet', async () => {
+  const { runtime, client, rows } = createRuntime();
+  const today = dayKey(new Date());
+  rows.guests.push(guestRow('guest-1', today));
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+
+  // Another device seats guest-1. This tab's refresh reads that but has not put it on screen.
+  Object.assign(rows.guests[0], { status: 'seated', table_label: 'A1', updated_at: new Date().toISOString() });
+  const refreshed = await runtime.GuestOpsService.load({ since: today });
+
+  // This tab adds a guest from the screen that still shows guest-1 waiting.
+  state.guests.push({ ...state.guests[0], id: 'guest-2', ticket: 'WL-002', name: 'Tamu Baru' });
+  await runtime.GuestOpsService.persist(state);
+  assert.equal(rows.guests.filter(row => row.id === 'guest-1').pop().status, 'seated');
+
+  // That save overlapped the refresh, so the refresh is skipped; the next one shows guest-1 seated.
+  assert.equal(refreshed.track(), false);
+  const next = await runtime.GuestOpsService.load({ since: today });
+  assert.equal(next.track(), true);
+  state.guests = next.guests;
+  state.guests[0].status = 'done';
+  await runtime.GuestOpsService.persist(state);
+  assert.equal(rows.guests.filter(row => row.id === 'guest-1').pop().status, 'done');
+});
+
+test('A correction counts as a save, so a refresh read before it is skipped', async () => {
+  const { runtime, client, rows } = createRuntime();
+  const today = dayKey(new Date());
+  rows.guests.push(guestRow('guest-1', today));
+  const state = await runtime.GuestOpsService.initialize(client, 'workspace-1');
+
+  const refreshed = await runtime.GuestOpsService.load({ since: today });
+  state.guests[0].name = 'Nama Baru';
+  const correcting = runtime.GuestOpsService.correctGuest(state.guests[0], 'Salah ketik');
+  assert.equal(runtime.GuestOpsService.isWriting(), true);
+  await correcting;
+  assert.equal(refreshed.track(), false);
 });
 
 test('Guest Operations blocks initialization when auth context points to another workspace', async () => {
