@@ -6,6 +6,7 @@
   let ready = false;
   let writeQueue = Promise.resolve();
   let pendingWrites = 0;
+  let writesStarted = 0;
   let serviceGeneration = 0;
   let persistedGuestRows = new Map();
   let persistedReservationRows = new Map();
@@ -201,6 +202,7 @@
   // shortcut: startup still reads every reservation ever made; load calendar months on demand once that gets slow.
   async function load(options) {
     requireReady();
+    const writesBefore = pendingWrites ? null : writesStarted;
     const guard = await assertWorkspaceSession();
     const since = options?.since || null;
     const windowStart = since || loadWindowStart();
@@ -218,22 +220,9 @@
     await assertWorkspaceSession(guard.generation);
 
     const windowEnd = dayString(new Date());
-    if (since) {
-      markLoadedRange(windowStart, windowEnd);
-    } else {
-      loadedRanges = [{ start: windowStart, end: windowEnd }];
-    }
-
     const versionsFrom = rows => new Map((rows || [])
       .filter(row => row.updated_at)
       .map(row => [row.id, Date.parse(row.updated_at)]));
-    if (since) {
-      versionsFrom(guestRows).forEach((value, id) => guestVersions.set(id, value));
-      versionsFrom(reservationRows).forEach((value, id) => reservationVersions.set(id, value));
-    } else {
-      guestVersions = versionsFrom(guestRows);
-      reservationVersions = versionsFrom(reservationRows);
-    }
 
     const guests = guestRows.map(mapGuest);
     const reservations = reservationRows.map(mapReservation);
@@ -256,17 +245,28 @@
       const record = reservationRecord(reservation);
       return [reservation.id, recordFingerprint(record)];
     }));
-    if (since) {
-      freshGuestRows.forEach((value, id) => persistedGuestRows.set(id, value));
-      freshReservationRows.forEach((value, id) => persistedReservationRows.set(id, value));
-    } else {
-      persistedGuestRows = freshGuestRows;
-      persistedReservationRows = freshReservationRows;
-    }
     const loadedSettings = settingResult.data?.setting_value;
-    persistedSettingsFingerprint = settingResult.data
+    const settingsFingerprint = settingResult.data
       ? JSON.stringify({ seatingDurationMinutes: Number(loadedSettings?.seatingDurationMinutes) || 90 })
       : null;
+
+    // Record what was read as this device's saved copy; each save compares its rows against it.
+    function track() {
+      if (since) {
+        markLoadedRange(windowStart, windowEnd);
+        versionsFrom(guestRows).forEach((value, id) => guestVersions.set(id, value));
+        versionsFrom(reservationRows).forEach((value, id) => reservationVersions.set(id, value));
+        freshGuestRows.forEach((value, id) => persistedGuestRows.set(id, value));
+        freshReservationRows.forEach((value, id) => persistedReservationRows.set(id, value));
+      } else {
+        loadedRanges = [{ start: windowStart, end: windowEnd }];
+        guestVersions = versionsFrom(guestRows);
+        reservationVersions = versionsFrom(reservationRows);
+        persistedGuestRows = freshGuestRows;
+        persistedReservationRows = freshReservationRows;
+      }
+      persistedSettingsFingerprint = settingsFingerprint;
+    }
 
     const counters = {};
     guests.forEach(guest => {
@@ -280,7 +280,7 @@
     });
 
     const settings = settingResult.data?.setting_value || {};
-    return {
+    const result = {
       guests,
       reservations,
       counters,
@@ -289,6 +289,20 @@
         seatingDurationMinutes: Number(settings.seatingDurationMinutes) || 90
       }
     };
+    if (!since) {
+      track();
+      return result;
+    }
+    // A refresh leaves the record to its caller, which runs track() in the same step that puts
+    // these rows on screen. Recorded any earlier, a save made from the older rows still on screen
+    // would pass the conflict check and write them back over newer data. It refuses when a save
+    // overlapped this read, since the rows may predate that save; the next refresh reads them again.
+    result.track = () => {
+      if (guard.generation !== serviceGeneration || writesBefore !== writesStarted) return false;
+      track();
+      return true;
+    };
+    return result;
   }
 
   // Loads one older date range on demand so the 60-day window covers the
@@ -398,6 +412,7 @@
 
   function enqueue(run) {
     pendingWrites += 1;
+    writesStarted += 1;
     const operation = writeQueue.catch(() => undefined).then(run).finally(() => {
       pendingWrites = Math.max(0, pendingWrites - 1);
     });
@@ -567,25 +582,29 @@
       throw new Error('Alasan koreksi wajib diisi (maksimal 500 karakter).');
     }
 
-    const guard = await assertWorkspaceSession();
+    // Queued like any save, so a refresh never puts rows read before this correction on screen.
+    const requestedGeneration = serviceGeneration;
     const record = guestRecord(guest);
-    // The refresh skips days before yesterday, so this copy can be older than the database's;
-    // the RPC writes name, pack and phone together and would undo another device's correction.
-    if ((await staleRowIds('guests', [record], guestVersions)).length) throw staleWriteError();
-    const { error } = await client.rpc('correct_guest_with_reason', {
-      p_guest_id: record.id,
-      p_guest_name: record.guest_name,
-      p_pack: record.pack,
-      p_phone: record.phone,
-      p_reason: normalizedReason
+    return enqueue(async () => {
+      const guard = await assertWorkspaceSession(requestedGeneration);
+      // The refresh skips days before yesterday, so this copy can be older than the database's;
+      // the RPC writes name, pack and phone together and would undo another device's correction.
+      if ((await staleRowIds('guests', [record], guestVersions)).length) throw staleWriteError();
+      const { error } = await client.rpc('correct_guest_with_reason', {
+        p_guest_id: record.id,
+        p_guest_name: record.guest_name,
+        p_pack: record.pack,
+        p_phone: record.phone,
+        p_reason: normalizedReason
+      });
+      if (error) throw error;
+      // The RPC moved updated_at but returns nothing, so read it back for the next save's check.
+      // The correction itself is saved, so a failed read must not report it as failed.
+      const fresh = await readVersions('guests', [record.id]).catch(() => new Map());
+      await assertWorkspaceSession(guard.generation);
+      persistedGuestRows.set(record.id, recordFingerprint(record));
+      if (fresh.has(record.id)) guestVersions.set(record.id, fresh.get(record.id));
     });
-    if (error) throw error;
-    // The RPC moved updated_at but returns nothing, so read it back for the next save's check.
-    // The correction itself is saved, so a failed read must not report it as failed.
-    const fresh = await readVersions('guests', [record.id]).catch(() => new Map());
-    await assertWorkspaceSession(guard.generation);
-    persistedGuestRows.set(record.id, recordFingerprint(record));
-    if (fresh.has(record.id)) guestVersions.set(record.id, fresh.get(record.id));
   }
 
   function reset() {

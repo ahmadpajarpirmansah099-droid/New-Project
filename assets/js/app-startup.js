@@ -109,6 +109,8 @@ async function refreshGuestOperationalData() {
         !appDataReady || document.visibilityState !== 'visible' ||
         !isGuestOperationalPageActive() || !canAccessGuestOperations() ||
         window.GuestOpsService.isWriting?.()) return;
+    // Saves compare against what track() records, so it runs in the same step as the swap below.
+    if (!refreshed.track()) return;
 
     const mergedGuests = mergeGuestRows(state.guests, refreshed.guests);
     const mergedReservations = mergeReservationRows(state.reservations, refreshed.reservations, since);
