@@ -183,7 +183,7 @@ async function initializeWorkspace(event, switchingContext) {
       const requestedPage = workspaceReturnPage;
       workspaceReturnPage = null;
       go(resolveWorkspaceLandingPage(requestedPage, authContext, true));
-      guestRefreshInterval=window.setInterval(refreshGuestOperationalData,30000);
+      guestRefreshInterval=window.setInterval(refreshGuestOperationalData,60000);
       seatingCountdownInterval=window.setInterval(()=>{if(isCurrent()) updateSeatingCountdowns();},1000);
     } else {
       if(!isCurrent()) return;
