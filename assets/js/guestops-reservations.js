@@ -28,14 +28,6 @@ function reservationDateText(value, options = {
   }).format(new Date(value + 'T12:00:00Z'));
 }
 
-function reservationCode(date) {
-  const number = (state.reservationCounters[date] || 0) + 1;
-  state.reservationCounters[date] = number;
-
-  return 'RSV-' + String(number).padStart(3, '0');
-}
-
-
 function renderDashboardReservations() {
   const calendar = $('dashboardReservationCalendar');
   if (!calendar) return;
