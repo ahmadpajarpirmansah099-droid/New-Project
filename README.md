@@ -5,7 +5,7 @@ Aplikasi operasional berbasis web untuk kedatangan tamu, antrean, reservasi, mas
 ## Fitur utama
 
 - Guest Operational: antrean, detail tamu, riwayat kunjungan, dan reservasi.
-- Master Data, menu, resep WIP, User Monitoring, dan panduan pengguna.
+- Master Data, menu, resep WIP, dan panduan pengguna.
 - Stock Opname dan ringkasan persediaan sesuai akses divisi.
 
 ## Teknologi

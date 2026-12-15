@@ -87,7 +87,7 @@ function createRuntime() {
   }
 
   const client = {
-    auth: { async getUser() { return { data: { user: { id: 'user-1' } }, error: null }; } },
+    auth: { async getUser() { calls.push({ auth: 'getUser' }); return { data: { user: { id: 'user-1' } }, error: null }; } },
     from(table) { return new Query(table); },
     async rpc(name, args) {
       calls.push({ rpc: name, args });
@@ -309,7 +309,7 @@ test('A queued save writes the status the user acted on, not a later refresh', a
 
   state.guests[0].status = 'seated';
   const saving = runtime.GuestOpsService.persist(state);
-  // A 30 s refresh replaces the live state before the queued write actually runs.
+  // A refresh replaces the live state before the queued write actually runs.
   state.guests[0].status = 'waiting';
   await saving;
 
@@ -454,7 +454,7 @@ test('Only recent guests load by default and older history stays tracked once fe
   assert.deepEqual(Array.from(older, guest => guest.id), ['guest-old']);
   assert.equal(runtime.GuestOpsService.covers(oldDay, oldDay), true);
 
-  // The 30 s refresh only re-reads from yesterday on; fetched history must survive it.
+  // The refresh only re-reads from yesterday on; fetched history must survive it.
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const refreshed = await runtime.GuestOpsService.load({ since: dayKey(yesterday) });
@@ -509,7 +509,7 @@ test('Reservations past the 1,000-row API limit still load, newest included', as
   assert.deepEqual(calls.filter(call => call.table === 'reservations' && call.operation === 'range').map(call => call.start), [0, 1000, 0, 1000]);
 });
 
-test('The 30 s refresh re-reads guests and reservations only from the given day on', async () => {
+test('The refresh re-reads guests and reservations only from the given day on', async () => {
   const { runtime, client, rows } = createRuntime();
   const day = offset => { const date = new Date(); date.setDate(date.getDate() + offset); return dayKey(date); };
   rows.guests.push(guestRow('guest-last-week', day(-7)), guestRow('guest-yesterday', day(-1)), guestRow('guest-today', day(0)));
@@ -523,6 +523,17 @@ test('The 30 s refresh re-reads guests and reservations only from the given day 
   assert.deepEqual(Array.from(refreshed.guests, guest => guest.id), ['guest-yesterday', 'guest-today']);
   assert.deepEqual(Array.from(refreshed.reservations, reservation => reservation.id), ['reservation-next-week']);
   assert.equal(runtime.GuestOpsService.covers(day(-7), day(-7)), true);
+});
+
+test('A refresh checks the session once, before its reads', async () => {
+  const { runtime, client, calls } = createRuntime();
+  await runtime.GuestOpsService.initialize(client, 'workspace-1');
+  const sessionChecks = () => calls.filter(call => call.auth === 'getUser').length;
+  const before = sessionChecks();
+
+  const refreshed = await runtime.GuestOpsService.load({ since: dayKey(new Date()) });
+  assert.equal(sessionChecks() - before, 1);
+  assert.equal(refreshed.track(), true);
 });
 
 test('The refresh keeps reservations before its window and drops ones gone from it', () => {

@@ -197,7 +197,7 @@
   }
 
   // Startup reads the 60-day guest window and every reservation, since the reservation
-  // calendar can open any past month. The 30 s refresh passes `since` and re-reads only
+  // calendar can open any past month. The 60 s refresh passes `since` and re-reads only
   // from that day on; older rows keep their startup copy until the page is reloaded.
   // shortcut: startup still reads every reservation ever made; load calendar months on demand once that gets slow.
   async function load(options) {
@@ -217,7 +217,8 @@
     ]);
 
     if (settingResult.error) throw settingResult.error;
-    await assertWorkspaceSession(guard.generation);
+    // A refresh checks the session once, up front: track() and its caller drop the result if the session changed meanwhile.
+    if (!since) await assertWorkspaceSession(guard.generation);
 
     const windowEnd = dayString(new Date());
     const versionsFrom = rows => new Map((rows || [])

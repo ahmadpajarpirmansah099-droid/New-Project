@@ -181,8 +181,7 @@ function setWorkspaceHeader(page) {
     'recap': 'REKAP BULANAN',
     'recap-list': 'REKAP BULANAN',
     'settings': 'PENGATURAN',
-    'user-guide': 'PANDUAN PENGGUNA',
-    'user-monitoring': 'USER MONITORING'
+    'user-guide': 'PANDUAN PENGGUNA'
   };
   name.textContent = pageTitles[page] || 'GUEST OPERATIONAL';
   const context = window.AppAuth?.getContext();
@@ -232,7 +231,7 @@ function applyRoleNavigation() {
     item.style.display = canUseGuestOps ? '' : 'none';
   });
   const isDeveloper = Boolean(window.AppAuth?.getContext()?.isGlobalDeveloper);
-  document.querySelectorAll('.drawer-item[data-page="user-monitoring"], .drawer-item[data-page="vouchers"]').forEach(item => {
+  document.querySelectorAll('.drawer-item[data-page="vouchers"]').forEach(item => {
     item.style.display = isDeveloper ? '' : 'none';
   });
 }
@@ -286,10 +285,6 @@ function go(page) {
   }
   const previousPage = document.querySelector('.page.active')?.id.replace(/^page-/, '') || '';
   const currentContext = window.AppAuth?.getContext();
-  if (page === 'user-monitoring' && !currentContext?.isGlobalDeveloper) {
-    toast('User Monitoring hanya tersedia untuk Developer.');
-    return;
-  }
   if (page === 'vouchers' && !currentContext?.isGlobalDeveloper) {
     toast('QR Voucher hanya tersedia untuk Developer.');
     return;
@@ -311,10 +306,9 @@ function go(page) {
     item.classList.toggle('active', item.dataset.page === page);
   });
 
-  $('fab').style.display = ['settings', 'user-monitoring', 'user-guide', 'vouchers'].includes(page) ? 'none' : 'grid';
+  $('fab').style.display = ['settings', 'user-guide', 'vouchers'].includes(page) ? 'none' : 'grid';
 
   if (page === 'settings') syncSeatingSettingInput();
-  if (page === 'user-monitoring') window.UserMonitoring?.onPageShown?.();
   if (page === 'dashboard') dashboardCountUpPending = true;
   if (page === 'all-divisions') loadAllDivisionsOverview();
   if (page === 'vouchers') window.VoucherUI?.show();

@@ -10,10 +10,16 @@
     return data;
   }
 
-  // The RPCs take a uuid; the device id is shared with User Monitoring and is a uuid there too.
+  // Recorded with each redeem and bind. The key keeps its old User Monitoring name so devices keep the id they already have.
   function deviceId() {
-    const id = localStorage.getItem('user_monitoring_device_id_v1') || '';
-    return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+    const key = 'user_monitoring_device_id_v1';
+    try {
+      let id = localStorage.getItem(key) || '';
+      if (!/^[0-9a-f-]{36}$/i.test(id)) localStorage.setItem(key, id = crypto.randomUUID());
+      return id;
+    } catch (error) {
+      return null; // storage blocked: the RPCs accept a missing device id
+    }
   }
 
   const ws = () => context().workspaceId;
