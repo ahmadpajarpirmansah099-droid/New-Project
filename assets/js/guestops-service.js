@@ -269,23 +269,10 @@
       persistedSettingsFingerprint = settingsFingerprint;
     }
 
-    const counters = {};
-    guests.forEach(guest => {
-      const number = Number(String(guest.ticket).split('-').pop()) || 0;
-      counters[guest.day] = Math.max(counters[guest.day] || 0, number);
-    });
-    const reservationCounters = {};
-    reservations.forEach(reservation => {
-      const number = Number(String(reservation.code).split('-').pop()) || 0;
-      reservationCounters[reservation.date] = Math.max(reservationCounters[reservation.date] || 0, number);
-    });
-
     const settings = settingResult.data?.setting_value || {};
     const result = {
       guests,
       reservations,
-      counters,
-      reservationCounters,
       settings: {
         seatingDurationMinutes: Number(settings.seatingDurationMinutes) || 90
       }

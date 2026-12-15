@@ -19,9 +19,7 @@ function loadState() {
   return {
     schemaVersion: 3,
     guests: [],
-    counters: {},
     reservations: [],
-    reservationCounters: {},
     settings: { seatingDurationMinutes: 90 }
   };
 }

@@ -127,8 +127,6 @@ async function refreshGuestOperationalData() {
 
     state.guests = mergedGuests;
     state.reservations = mergedReservations;
-    state.counters = refreshed.counters;
-    state.reservationCounters = refreshed.reservationCounters;
     state.settings = refreshed.settings;
 
     if (currentSnapshot !== refreshedSnapshot) renderAll();
