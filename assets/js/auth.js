@@ -47,7 +47,6 @@
 
   function showLogin(message) {
     if (message) persistentLoginMessage = message;
-    window.UserMonitoring?.stop?.();
     const visibleMessage = persistentLoginMessage || message || '';
     const emailInput = $('authEmail');
     if (emailInput) emailInput.value = '';
@@ -273,11 +272,6 @@
     document.body.classList.remove('auth-ready');
     document.body.classList.add('auth-locked');
     setMessage('Memuat data workspace...', 'success');
-    try {
-      await window.UserMonitoring?.start?.(supabaseClient, authContext);
-    } catch (monitoringError) {
-      console.error('User Monitoring initialization failed:', monitoringError);
-    }
     window.dispatchEvent(new CustomEvent('app:auth-ready', { detail: authContext }));
   }
 
@@ -441,12 +435,6 @@
     setLogoutLoading(true);
     forgetDeveloperOutlet(activeUserId);
     try {
-      try {
-        await supabaseClient.rpc('end_user_monitoring_session');
-      } catch (error) {
-        console.error('Monitoring logout record failed:', error);
-      }
-      await window.UserMonitoring?.stop?.();
       showLogin('Anda sudah keluar dari workspace.');
       await supabaseClient.auth.signOut({ scope: 'local' });
       $('authPassword').value = '';
