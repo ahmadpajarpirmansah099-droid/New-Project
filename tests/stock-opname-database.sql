@@ -2,8 +2,9 @@
 do $$
 declare
  u uuid;w uuid:=gen_random_uuid();d uuid:=gen_random_uuid();t uuid:=gen_random_uuid();c jsonb;price numeric;
- v jsonb;req uuid;docid text;moveid text;rev bigint;before_source jsonb;before_target jsonb;start_day text:=((now() at time zone 'Asia/Jakarta')::date-45)::text;
- day text:=((now() at time zone 'Asia/Jakarta')::date-40)::text; n int:=0;
+ v jsonb;req uuid;docid text;moveid text;rev bigint;before_source jsonb;before_target jsonb;start_day text:=((date_trunc('month',now() at time zone 'Asia/Jakarta')-interval '2 months')::date+1)::text;
+ -- Same month as start_day on every run date: the counts and Sales around day must not cross a month end.
+ day text:=((date_trunc('month',now() at time zone 'Asia/Jakarta')-interval '2 months')::date+6)::text; n int:=0;
 begin
  select id into u from public.profiles where role='admin' limit 1;
  if u is null then raise exception 'No test administrator available';end if;
