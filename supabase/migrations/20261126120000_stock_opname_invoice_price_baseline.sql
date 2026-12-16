@@ -1,3 +1,6 @@
+-- NOT APPLIED, and do not apply as is: on the live schema since the 2026-12-03 catalog snapshot
+-- patch, documents keep catalog_snapshot_ref, so the legacy lookup below finds no price and the write
+-- fails with "Harga awal invoice tidak tersedia" ("legacy" scenario in tests/stock-opname-invoice-cancellation.sql).
 -- Keep the pre-invoice price across edits and cancellations in either order.
 -- Patch only the affected statements; retain authorization, locks, and retry guards.
 DO $patch$
