@@ -12065,7 +12065,7 @@ html {
     color: inherit;
     font: inherit;
   }
-  [data-so-expense-toolbar] .so-toolbar > label:has(> [data-so-field="target"]) { grid-column: 1 / -1; }
+  [data-so-expense-toolbar] .so-toolbar > label:has(> :is([data-so-field="target"], [data-so-field="note"])) { grid-column: 1 / -1; }
   #page-stock-opname [data-so-expense-toolbar] .so-picker-trigger {
     min-height: 48px;
     padding-inline: 10px;

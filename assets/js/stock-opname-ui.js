@@ -333,14 +333,15 @@
  }
  function formHTML(){
   if(!form)return '';
-  const k=form.kind,rows=rowsForForm(),b=balances(),isCount=['initial','close'].includes(k),withUnit=!['sales','production'].includes(k),receipt=k==='receipt',expense=k==='expense';
+  // Only Moves saved before Move became a plain category carry a destination.
+  const k=form.kind,rows=rowsForForm(),b=balances(),isCount=['initial','close'].includes(k),withUnit=!['sales','production'].includes(k),receipt=k==='receipt',expense=k==='expense',transfer=expense&&form.category==='Move'&&!!form.target;
   const dateButton=(field,title)=>'<button type="button" class="so-picker-trigger" aria-haspopup="dialog" data-so-action="pick-date" data-so-field="'+field+'" data-so-title="'+title+'" '+(k==='initial'&&period()?.status==='opening_pending'?'disabled':'')+'><span>'+e(dateLabel(form[field]))+'</span><span class="so-picker-chevron" aria-hidden="true"></span></button>';
   if(receipt)return receiptFormHTML(rows,dateButton);
   const dates=k==='close'?'':(k==='sales'?'<label class="flt flt--static"><span class="flt-label">Dari tanggal</span>'+dateButton('start','Pilih tanggal awal')+'</label>':'')+'<label class="flt flt--static"><span class="flt-label">'+(k==='sales'?'Sampai tanggal':'Tanggal')+'</span>'+dateButton('end','Pilih tanggal')+'</label>';
   let extra='';
-  if(k==='expense')extra='<label class="flt flt--static"><span class="flt-label">Kategori</span>'+pickerButton(form.category,'data-so-field="category" data-so-title="Pilih kategori" aria-label="Kategori barang keluar"',expenseCategories.map(x=>({value:x,label:x})))+'</label>';
-  if(form.category==='Move'&&k==='expense')extra+='<label class="flt flt--static"><span class="flt-label">Tujuan</span>'+pickerButton((get().targets||[]).find(x=>x.id===form.target)?.name||'Pilih tujuan aktif','data-so-field="target" data-so-title="Pilih tujuan outlet/divisi"',[{value:'',label:'Pilih tujuan aktif'},...(get().targets||[]).map(x=>({value:x.id,label:x.name}))])+'</label>';
-  const noTarget=k==='expense'&&form.category==='Move'&&!(get().targets||[]).length;
+  if(k==='expense')extra='<label class="flt flt--static"><span class="flt-label">Kategori</span>'+pickerButton(form.category,'data-so-field="category" data-so-title="Pilih kategori" aria-label="Kategori barang keluar"',expenseCategories.map(x=>({value:x,label:x})))+'</label>'
+   +(transfer?'<label class="flt flt--static"><span class="flt-label">Tujuan</span>'+pickerButton((get().targets||[]).find(x=>x.id===form.target)?.name||'Pilih tujuan aktif','data-so-field="target" data-so-title="Pilih tujuan outlet/divisi"',(get().targets||[]).map(x=>({value:x.id,label:x.name})))+'</label>':'')
+   +'<label class="flt"><span class="flt-label">Keterangan (opsional)</span><input type="text" data-so-field="note" maxlength="200" aria-label="Keterangan barang keluar" value="'+e(form.note||'')+'" placeholder=" "></label>';
   const excelActions=['sales','close'].includes(k)?'<div class="so-actions">'+button('Unduh Template Kosong','excel-form')+'<label class="so-excel-import">Impor Excel<input type="file" accept=".xlsx" data-so-excel-import hidden></label></div>':'';
   const expenseSearch=expense?'<div class="so-receipt-search flt'+(expenseQuery.trim()?' has-results':'')+'"><span class="flt-label">Cari barang atau WIP</span><input id="soExpenseSearch" type="search" data-so-expense-search placeholder=" " aria-label="Cari nama barang atau WIP" autocomplete="off" value="'+e(expenseQuery)+'"><div class="so-receipt-search-results" data-so-expense-results role="group" aria-label="Hasil pencarian barang atau WIP">'+expenseSuggestions(expenseQuery)+'</div></div>':'';
   const head='<tr><th>'+(isCount?'Barang':k==='sales'?'Menu':k==='production'?'WIP / hasil otomatis':'Barang / stok sistem')+'</th>'+(isCount?'<th class="so-desktop-only so-stock">Stok sistem</th>':'')+'<th class="so-quantity">'+(k==='production'?'Batch':k==='sales'?'Terjual':isCount?'Fisik':'Jumlah')+'</th>'+(withUnit?'<th class="so-unit">Satuan</th>':'')+(isCount?'<th class="so-desktop-only so-conversion">Konversi fisik</th>':'')+(receipt?'<th class="so-invoice">Total invoice</th>':'')+'</tr>';
@@ -348,7 +349,7 @@
    const v=form.counts[r.key]||{},units=r.units||[],disabled=!!r.error;
    let meta=disabled?r.error:k==='sales'?'Total selama rentang pilihan':k==='production'?'Hasil: '+number(Number(v.qty||0)*Number(r.yield))+' '+r.unit+' · 1 batch = '+number(r.yield)+' '+r.unit:'Sistem: '+number(b[r.key])+' '+(r.unit||'');
    let html='<tr'+(k==='sales'?' data-so-menu="'+e(r.name.toLocaleLowerCase('id-ID'))+'"':'')+'><td><strong>'+e(r.name)+'</strong><small data-so-output="'+e(r.key)+'" class="'+(disabled?'so-error':isCount?'so-system-mobile':'')+'">'+e(meta)+'</small>';
-   if(form.category==='Move'&&k==='expense')html+='<label><small>Barang tujuan</small>'+pickerButton(targetRows.find(t=>t.key===form.mapping[r.key])?.name||'Pilih padanan','data-so-map="'+e(r.key)+'" data-so-title="Pilih padanan barang"',[{value:'',label:'Pilih padanan'},...targetRows.filter(t=>!t.error&&t.unit===r.unit).map(t=>({value:t.key,label:t.name}))])+'</label>';
+   if(transfer)html+='<label><small>Barang tujuan</small>'+pickerButton(targetRows.find(t=>t.key===form.mapping[r.key])?.name||'Pilih padanan','data-so-map="'+e(r.key)+'" data-so-title="Pilih padanan barang"',[{value:'',label:'Pilih padanan'},...targetRows.filter(t=>!t.error&&t.unit===r.unit).map(t=>({value:t.key,label:t.name}))])+'</label>';
    html+='</td>'+(isCount?'<td class="so-desktop-only so-stock">'+(disabled?'—':number(b[r.key])+' '+e(r.unit))+'</td>':'')+'<td data-so-label="Jumlah"><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(r.key)+'" data-so-prop="qty" aria-label="'+e(labels[k]+' '+r.name)+'" value="'+e(v.qty??'')+'" '+(disabled?'disabled':'')+'></td>';
    if(withUnit){
     const current=v.unit||r.unit;
@@ -360,7 +361,7 @@
    if(isCount)html+='<td class="so-desktop-only so-conversion" data-so-conversion="'+e(r.key)+'">'+e(countConversion(r))+'</td>';
    return html+'</tr>';
   }).join('');
-  const toolbar=k==='close'?'':'<div class="so-toolbar">'+dates+extra+'</div>'+(noTarget?'<p class="so-notice">Belum ada outlet/divisi tujuan yang aktif.</p>':'');
+  const toolbar=k==='close'?'':'<div class="so-toolbar">'+dates+extra+'</div>';
   const ledger=k==='close'?'<p class="so-notice">Isi jumlah fisik pada kolom STOK FISIK di tabel bawah. Jika stoknya habis, isi <strong>0</strong>. <a class="so-count-link" href="#soCountTable">Ke tabel hitung fisik</a></p>':(rows.some(r=>r.error)?masterLinks():'')+(rows.length?'<table class="so-ledger'+(isCount?' so-count-ledger':'')+'" aria-label="'+e(labels[k])+'"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>':(expense?'':'<p class="so-notice">Data belum tersedia.</p>'))+(!rows.length&&(!expense||!catalog().some(r=>/^[mw]:/.test(r.key)))?masterLinks():'');
   const menuSearch=k==='sales'&&rows.length?'<label>Cari menu<input type="search" data-so-sales-search placeholder="Ketik nama menu"></label><p data-so-sales-empty hidden>Tidak ada menu yang cocok.</p>':'';
   return '<section class="so-panel so-form"><header class="so-form-head"><h2>'+e(labels[k])+'</h2></header>'+(expense?'<div data-so-expense-toolbar>'+toolbar+'</div>':toolbar)+(expense?expenseSearch:'')+excelActions+menuSearch+(expense?'<div data-so-expense-rows>'+ledger+'</div>':ledger)+(isCount?'':transactionDateNotice(form.end))+'<footer class="so-form-footer">'+editConflictHTML()+'<div class="so-actions">'+button('Tutup Form','cancel')+button(isCount?'Konfirmasi':'Simpan Transaksi','submit',k==='close'?'id="soCountConfirm"':'',true)+'</div></footer>'+historyHTML()+'</section>';
@@ -471,7 +472,7 @@
   };
   const editable=sameMonth&&['active','reopened'].includes(p?.status)&&!['move_in','adjustment_in','adjustment'].includes(doc.type);
   const actions=editable?link('Edit','edit')+link('Batalkan','void'):'';
-  const adjust=sameMonth&&p?.status==='active'&&doc.type==='expense'&&doc.category==='Move'?link('Penyesuaian Move','adjust'):'';
+  const adjust=sameMonth&&p?.status==='active'&&doc.type==='expense'&&doc.category==='Move'&&doc.target?link('Penyesuaian Move','adjust'):'';
   return actions||adjust?(inline?actions+adjust:`<div class="so-history-actions">${actions}${adjust}</div>`):'';
  }
  function documentRef(doc){return [doc.lines?.find(l=>l.note)?.note,'#'+String(doc.id).slice(-8)].filter(Boolean).join(' · ');}
@@ -520,7 +521,7 @@
   }
   const note=line?.note||doc.lines?.find(row=>row.note)?.note;
   const invoice=doc.type==='receipt'?line?.invoice_total:null;
-  const details=(note?`<dt>Catatan</dt><dd>${e(note)}</dd>`:'')+
+  const details=(note?`<dt>Keterangan</dt><dd>${e(note)}</dd>`:'')+
    (invoice!=null&&String(invoice).trim()&&Number.isFinite(Number(invoice))?`<dt>Total invoice</dt><dd>${money(invoice)}</dd>`:'');
   return `<div class="so-receipt-history-detail"><small>${e(meta.filter(Boolean).join(' · '))}</small>${details?`<dl>${details}</dl>`:''}${actions?`<div class="so-history-actions">${actions}</div>`:''}</div>`;
  }
@@ -802,14 +803,13 @@ ${transactionActions}
    }else if(qty!==''&&qty!=null&&Number(qty)!==0){
     if(r.error)throw Error(r.name+': '+r.error);
     if(!Number.isFinite(Number(qty))||Number(qty)<0)throw invalid('Jumlah '+r.name+' tidak valid.',r.key);
-    lines.push({key:r.key,qty:String(qty),unit:v.unit||r.unit,invoice_total:v.invoice_total??'',...(k==='receipt'&&String(form.note||'').trim()?{note:String(form.note).trim()}: {})});
+    lines.push({key:r.key,qty:String(qty),unit:v.unit||r.unit,invoice_total:v.invoice_total??'',...((k==='receipt'||k==='expense')&&String(form.note||'').trim()?{note:String(form.note).trim()}: {})});
    }else if(k==='receipt')throw invalid('Isi jumlah '+r.name+' lebih dari 0 atau hapus barang dari transaksi.',r.key);
   }
   if(k==='sales'&&start.slice(0,7)!==end.slice(0,7))throw Error('Rentang Sales tidak boleh melewati pergantian bulan. Pisahkan menjadi dua transaksi: satu untuk tiap bulan.');
   if(!isCount&&closedTransactionMonth(end))throw Error('Tanggal '+dateLabel(end)+' berada di bulan yang sudah ditutup. Periksa tanggal transaksi atau buka kembali opname bulan tersebut untuk koreksi.');
   if(!isCount&&transactionPending(end))throw Error('Konfirmasi Stock Awal sebelum menyimpan transaksi pada tanggal ini.');
-  const isMove=k==='expense'&&form.category==='Move';
-  if(isMove&&!form.target)throw Error('Pilih tujuan Move yang sudah aktif sebelum menyimpan.');
+  const isMove=k==='expense'&&form.category==='Move'&&!!form.target;
   const input={id:form.id||undefined,...(form.id?{edit_version:form.editVersion}:{}),type:k,start,end,date:end,month:k==='close'?monthStart(p):undefined,counts,lines,category:k==='expense'?form.category:null,target:isMove?form.target:null,mapping:isMove?Object.entries(form.mapping||{}).map(([source,target])=>({source,target})):[]};
   if(!isCount&&!lines.length)throw Error('Isi minimal satu jumlah lebih dari 0.');
   const moveSummary=isMove?'Pindahkan dari '+(root.AppAuth?.getContext()?.activeDivisionName||'divisi ini')+' ke '+((get().targets||[]).find(t=>t.id===form.target)?.name||form.target)+'?\n'+lines.map(l=>rows.find(r=>r.key===l.key).name+': '+number(l.qty)+' '+l.unit).join('\n'):'';
