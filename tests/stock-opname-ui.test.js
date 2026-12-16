@@ -732,14 +732,29 @@ test('closing a filled form asks before discarding it', async () => {
   assert.equal(t.writes.length,0);
 });
 
-test('Move with no active destination never submits a one-sided expense', async () => {
-  const t = runtime(); await t.ui.open('expense');
-  t.input({ soField: 'category' }, 'Move');
+test('Move saves like any other Barang Keluar category, without a destination', async () => {
+  const t = runtime(); t.data.targets = [{ id: 'destination', name: 'Outlet' }];
+  await t.ui.open('expense');
+  await t.click('expense-add', { soItemKey: 'm:a' });
   t.input({ soKey: 'm:a', soProp: 'qty' }, '9');
+  await t.pick({ soField: 'category' }, 'Move');
+  assert.doesNotMatch(t.page.innerHTML, /data-so-field="target"|data-so-map=|Belum ada outlet/);
   await t.click('submit');
-  assert.equal(t.writes.length, 0);
-  assert.match(t.page.innerHTML, /tujuan Move/);
-  assert.equal(t.activeForm().counts['m:a'].qty, '9');
+  assert.equal(t.writes.length, 1);
+  assert.equal(t.writes[0].input.category, 'Move');
+  assert.equal(t.writes[0].input.target, null);
+  assert.deepEqual(t.writes[0].input.mapping, []);
+  assert.equal(t.toasts.at(-1), 'Barang Keluar berhasil disimpan.');
+});
+
+test('Barang Keluar saves its keterangan with the transaction', async () => {
+  const t = runtime(); await t.ui.open('expense');
+  assert.match(t.page.innerHTML, /<input type="text" data-so-field="note" maxlength="200"/);
+  await t.click('expense-add', { soItemKey: 'm:a' });
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '2');
+  t.input({ soField: 'note' }, '  Buat event  ');
+  await t.click('submit');
+  assert.equal(t.writes[0].input.lines[0].note, 'Buat event');
 });
 
 test('failed transaction keeps the open form and reuses the same request on retry', async () => {
@@ -1230,10 +1245,9 @@ test('Stock Opname confirms saves for each transaction form', async () => {
   await move.ui.open('expense');
   await move.pick({ soField: 'category' }, 'Move');
   await move.click('expense-add', { soItemKey: 'm:a' });
-  move.input({ soField: 'target' }, 'destination');
   move.input({ soKey: 'm:a', soProp: 'qty' }, '2');
   await move.click('submit');
-  assert.equal(move.toasts.at(-1), 'Move berhasil disimpan.');
+  assert.equal(move.toasts.at(-1), 'Barang Keluar berhasil disimpan.');
 });
 
 test('save confirms before the new stock view arrives and reload can recover a failed read', async () => {
@@ -1367,7 +1381,7 @@ test('Stock Opname confirms cancellation, Move adjustment, and period actions', 
   assert.match(t.toasts.at(-1), /Pembatalan transaksi gagal\. Koneksi terputus/);
   t.writeFails(false);
 
-  const move = { id: 'move-1', type: 'expense', category: 'Move', start: TEST_TODAY, end: TEST_TODAY, postings: [{ key: 'm:a', name: 'Susu', qty: -2, unit: 'ML' }] };
+  const move = { id: 'move-1', type: 'expense', category: 'Move', target: 'destination', start: TEST_TODAY, end: TEST_TODAY, postings: [{ key: 'm:a', name: 'Susu', qty: -2, unit: 'ML' }] };
   t.data.state.documents.push(move);
   await t.click('adjust', { soId: move.id });
   assert.equal(t.toasts.at(-1), 'Penyesuaian Move tersimpan. Buat Move baru jika diperlukan.');
@@ -1530,7 +1544,7 @@ test('removing an expense item clears only its form values and Move mapping', as
  assert.equal(t.writes[0].input.lines[0].key,'w:a');
 });
 
-test('Move keeps selected item, destination and mapping when submitting', async () => {
+test('a Move saved with a destination keeps item, destination and mapping when submitting', async () => {
  const t=runtime(); t.data.targets=[{id:'destination',name:'Outlet'}];
  await t.ui.open('expense');
  await t.pick({soField:'category'},'Move');
@@ -1565,15 +1579,6 @@ test('expense category opens the house list picker and still saves the same cate
  await t.click('submit'); assert.equal(t.writes[0].input.category,'Kalibrasi');
 });
 
-test('selecting Move via in-page category retains safeguards', async () => {
- const t=runtime(); await t.ui.open('expense');
- await t.click('expense-add',{soItemKey:'m:a'}); t.input({soKey:'m:a',soProp:'qty'},'5');
- await t.pick({soField:'category'},'Move');
- assert.match(t.page.innerHTML,/Belum ada outlet\/divisi tujuan yang aktif/);
- await t.click('submit'); assert.equal(t.writes.length,0);
- assert.equal(t.activeForm().counts['m:a'].qty,'5');
-});
-
 test('expense selection updates form sections without replacing page or form', async () => {
  const t=runtime(); t.data.catalog[0].units.push({unit:'Botol',factor:1000});
  await t.ui.open('expense'); t.enableExpenseParts(); const before=t.pageRenders();
@@ -1581,7 +1586,7 @@ test('expense selection updates form sections without replacing page or form', a
  assert.equal(t.pageRenders(),before); assert.match(t.parts.rows.innerHTML,/Barang Keluar Susu/);
  t.input({soKey:'m:a',soProp:'qty'},'4');
  await t.pick({soField:'category'},'Move');
- assert.equal(t.pageRenders(),before); assert.match(t.parts.toolbar.innerHTML,/Belum ada outlet/);
+ assert.equal(t.pageRenders(),before); assert.match(t.parts.toolbar.innerHTML,/data-so-field="category"[^>]*><span>Move<\/span>/);
  await t.click('unit-option',{soKey:'m:a',soValue:'Botol'});
  assert.equal(t.pageRenders(),before);
  assert.equal(t.activeForm().counts['m:a'].qty,'4');

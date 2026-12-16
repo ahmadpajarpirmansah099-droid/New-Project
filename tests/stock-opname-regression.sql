@@ -43,9 +43,9 @@ begin
  -- An invalid destination must reject the entire operation before either stock changes.
  req:=gen_random_uuid();
  begin
-  perform public.stock_opname_write(d,(v->>'revision')::bigint,req,'save',jsonb_build_object('type','expense','category','Move','start',tx_day,'end',tx_day,'lines','[{"key":"m:a","qty":"10","unit":"ML"}]'::jsonb));
-  raise exception 'Regression: Move without destination was posted';
- exception when others then if sqlerrm not like 'Pilih tujuan Move%' then raise;end if;end;
+  perform public.stock_opname_write(d,(v->>'revision')::bigint,req,'save',jsonb_build_object('type','expense','category','Move','target',gen_random_uuid(),'start',tx_day,'end',tx_day,'lines','[{"key":"m:a","qty":"10","unit":"ML"}]'::jsonb));
+  raise exception 'Regression: Move to an inactive destination was posted';
+ exception when others then if sqlerrm not like 'Tujuan Move belum aktif%' then raise;end if;end;
  if public.stock_opname_read(d) is distinct from before_source or public.stock_opname_read(t) is distinct from before_target or exists(select 1 from public.stock_opname_requests where request_id=req) then raise exception 'Rejected Move changed stock or request history';end if;
 
  -- Only expenses may carry expense categories, even with a stale/malformed client.
