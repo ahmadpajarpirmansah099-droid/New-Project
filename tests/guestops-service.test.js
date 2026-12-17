@@ -87,7 +87,7 @@ function createRuntime() {
   }
 
   const client = {
-    auth: { async getUser() { calls.push({ auth: 'getUser' }); return { data: { user: { id: 'user-1' } }, error: null }; } },
+    auth: { async getSession() { calls.push({ auth: 'getSession' }); return { data: { session: { user: { id: 'user-1' } } }, error: null }; } },
     from(table) { return new Query(table); },
     async rpc(name, args) {
       calls.push({ rpc: name, args });
@@ -528,12 +528,23 @@ test('The refresh re-reads guests and reservations only from the given day on', 
 test('A refresh checks the session once, before its reads', async () => {
   const { runtime, client, calls } = createRuntime();
   await runtime.GuestOpsService.initialize(client, 'workspace-1');
-  const sessionChecks = () => calls.filter(call => call.auth === 'getUser').length;
+  const sessionChecks = () => calls.filter(call => call.auth === 'getSession').length;
   const before = sessionChecks();
 
   const refreshed = await runtime.GuestOpsService.load({ since: dayKey(new Date()) });
   assert.equal(sessionChecks() - before, 1);
   assert.equal(refreshed.track(), true);
+});
+
+test('Staff membership is checked once per workspace session, not on every read', async () => {
+  const { runtime, client, calls } = createRuntime();
+  runtime.AppAuth = { getContext() { return { userId: 'user-1', workspaceId: 'workspace-1', role: 'service' }; } };
+  const membershipChecks = () => calls.filter(call => call.table === 'workspace_memberships').length;
+  await runtime.GuestOpsService.initialize(client, 'workspace-1');
+  await runtime.GuestOpsService.load({ since: dayKey(new Date()) });
+  assert.equal(membershipChecks(), 1);
+  await runtime.GuestOpsService.initialize(client, 'workspace-1');
+  assert.equal(membershipChecks(), 2);
 });
 
 test('The refresh keeps reservations before its window and drops ones gone from it', () => {

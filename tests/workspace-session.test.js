@@ -31,7 +31,7 @@ function createStoreRuntime(options = {}) {
   }
 
   const client = {
-    auth: { async getUser() { return { data: { user: { id: 'user-1' } }, error: null }; } },
+    auth: { async getSession() { return { data: { session: { user: { id: 'user-1' } } }, error: null }; } },
     from(table) { return new Query(table); }
   };
   const runtime = { document: {}, AbortController, console, Date, Math, Promise, Error, Array, Number, String, Object, JSON, Set };

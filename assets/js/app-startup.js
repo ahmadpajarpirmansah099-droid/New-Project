@@ -166,17 +166,19 @@ async function initializeWorkspace(event, switchingContext) {
   const isCurrent=()=>sessionGeneration===appSessionGeneration && initializationGeneration===appInitializationGeneration;
   try {
     const authContext=event.detail, supabaseClient=window.AppAuth.getClient();
-    await window.MasterDataStore.initialize(supabaseClient,authContext.workspaceId,authContext.activeDivisionId);
+    const guestOps=canAccessGuestOperations();
+    // The three modules read separate tables, so they load together instead of one after another.
+    const [,remoteState]=await Promise.all([
+      window.MasterDataStore.initialize(supabaseClient,authContext.workspaceId,authContext.activeDivisionId),
+      guestOps?window.GuestOpsService.initialize(supabaseClient,authContext.workspaceId):null,
+      Promise.resolve(window.StockOpnameUI?.initialize(supabaseClient,authContext)).catch((error)=>console.warn("Stock Opname unavailable:",error.message))
+    ]);
     if(!isCurrent()) return;
     await window.MasterDataStore.assertSession();
     if(!isCurrent()) return;
-    try { await window.StockOpnameUI?.initialize(supabaseClient,authContext); } catch(error) { console.warn("Stock Opname unavailable:",error.message); }
-    if(!isCurrent()) return;
     applyRoleNavigation();
     renderDashboardGreeting();
-    if(canAccessGuestOperations()) {
-      const remoteState=await window.GuestOpsService.initialize(supabaseClient,authContext.workspaceId);
-      if(!isCurrent()) return;
+    if(guestOps) {
       state=remoteState; syncSeatingSettingInput();
       const requestedPage = workspaceReturnPage;
       workspaceReturnPage = null;

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 function runtime(){const w={get localStorage(){throw Error('Stock Opname must not access browser storage');}};w.window=w;vm.createContext(w);vm.runInContext(fs.readFileSync('assets/js/stock-opname-service.js','utf8'),w);return w;}
-function client(user='a',rpc){return {auth:{getUser:async()=>({data:{user:{id:user}}})},from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{enabled:true}})}),rpc:rpc|| (async()=>({data:{state:{periods:[],documents:[]},revision:0}}))};}
+function client(user='a',rpc){return {auth:{getSession:async()=>({data:{session:{user:{id:user}}}})},from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{enabled:true}})}),rpc:rpc|| (async()=>({data:{state:{periods:[],documents:[]},revision:0}}))};}
 const ctx={userId:'a',workspaceId:'w',activeDivisionId:'d',role:'admin'};
 test('Stock Opname reinitializes without exposing draft storage',async()=>{
 const w=runtime(),s=w.StockOpnameService;await s.initialize(client(),ctx);s.reset();await s.initialize(client('b'),{...ctx,userId:'b'});assert.equal(s.available(),true);
