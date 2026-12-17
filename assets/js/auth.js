@@ -31,6 +31,11 @@
     catch { /* Signing out must still work when browser storage is unavailable. */ }
   }
 
+  // Login needs at least one open division per outlet, so the last open one cannot be closed.
+  function divisionCloseBlocked(divisions, divisionId) {
+    return !divisions.some((item) => item.is_active && item.id !== divisionId);
+  }
+
   function setMessage(message, type) {
     const element = $('authMessage');
     if (!element) return;
@@ -198,6 +203,46 @@
       console.error('Workspace switch failed:',error);setMessage(error.message||'Outlet atau divisi gagal diganti.');
       renderScopeSelectors();
     }finally{workspaceSwitchBusy=false;renderScopeSelectors();}
+  }
+  let divisionAdminRows=[];
+  async function loadDivisionAdmin() {
+    const wrap=$('divisionAdmin'), list=$('divisionAdminList');
+    if(!wrap || !list)return;
+    wrap.hidden=!authContext?.isGlobalDeveloper;
+    if(wrap.hidden)return;
+    const workspaceId=authContext.workspaceId;
+    list.textContent='Memuat divisi...';
+    const {data,error}=await supabaseClient.from('divisions').select('id,name,is_active').eq('workspace_id',workspaceId).order('name');
+    if(authContext?.workspaceId!==workspaceId)return;
+    if(error){list.textContent='Daftar divisi gagal dimuat.';return;}
+    divisionAdminRows=data||[];
+    list.replaceChildren(...divisionAdminRows.map((item)=>{
+      const row=document.createElement('div');
+      row.className='division-admin-row';
+      const name=document.createElement('span');
+      name.textContent=item.name;
+      const status=document.createElement('small');
+      status.className=item.is_active?'is-open':'is-closed';
+      status.textContent=item.is_active?'Buka':'Tutup';
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.divisionToggle=item.id;
+      button.textContent=item.is_active?'Tutup':'Buka';
+      button.setAttribute('aria-label',(item.is_active?'Tutup divisi ':'Buka divisi ')+item.name);
+      row.append(name,status,button);
+      return row;
+    }));
+  }
+  async function toggleDivision(divisionId) {
+    const item=divisionAdminRows.find((row)=>row.id===divisionId);
+    if(!item || workspaceSwitchBusy || !authContext?.isGlobalDeveloper)return;
+    const closing=item.is_active;
+    if(closing && divisionCloseBlocked(divisionAdminRows,divisionId)){window.alert('Minimal satu divisi harus tetap buka.');return;}
+    if(closing && !window.confirm('Tutup divisi '+item.name+'? Divisi ini hilang dari pilihan semua akun, termasuk Developer. Datanya tetap tersimpan dan bisa dibuka lagi di sini.'))return;
+    const {error}=await supabaseClient.from('divisions').update({is_active:!closing}).eq('id',divisionId);
+    if(error){window.alert('Divisi gagal '+(closing?'ditutup':'dibuka')+'. Coba lagi.');return;}
+    const stay=closing && divisionId===authContext.activeDivisionId?null:authContext.activeDivisionId;
+    await switchWorkspaceContext(authContext.workspaceId,stay);
   }
 
   // Verify the signed-in user's own database profile before revealing the app.
@@ -488,6 +533,11 @@
       drawerScopeButton.addEventListener('click', () => {
         if (!authContext?.isGlobalDeveloper || scopeDialog.open) return;
         scopeDialog.showModal();
+        loadDivisionAdmin();
+      });
+      $('divisionAdminList')?.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-division-toggle]');
+        if (button) toggleDivision(button.dataset.divisionToggle);
       });
       $('scopeDialogClose')?.addEventListener('click', () => scopeDialog.close());
       scopeDialog.addEventListener('click', (event) => {

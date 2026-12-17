@@ -5726,6 +5726,16 @@ body:has(#workspaceScopeSwitcher:not([hidden])) .drawer-scope-item { display: fl
 .scope-dialog .scope-field:last-child .scope-dropdown-menu { right: 0; left: auto; }
 .scope-dialog .scope-dropdown-menu.opens-up { top: auto; bottom: calc(100% + 8px); transform-origin: bottom left; }
 .scope-dialog .scope-field:last-child .scope-dropdown-menu.opens-up { transform-origin: bottom right; }
+.division-admin { margin-top: 18px; padding-top: 14px; border-top: 1px solid #ecebf3; }
+.division-admin h3 { margin: 0; font-size: 13px; }
+.division-admin .scope-dialog-note { margin: 4px 0 10px; }
+.division-admin-list { display: grid; gap: 6px; max-height: 240px; overflow-y: auto; font-size: 12px; color: #77758d; }
+.division-admin-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 40px; padding: 0 4px 0 12px; border: 1px solid #ecebf3; border-radius: 9px; }
+.division-admin-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1d1b38; font-weight: 700; }
+.division-admin-row small { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.division-admin-row small.is-open { color: #2f7d32; }
+.division-admin-row small.is-closed { color: #b3261e; }
+.division-admin-row button { min-width: 64px; min-height: 32px; padding: 0 12px; border: 1px solid #d9d7e6; border-radius: 8px; background: #fff; font: inherit; font-weight: 700; color: #1d1b38; cursor: pointer; }
 @media (max-width: 520px) {
   .scope-dialog { padding: 18px; }
   .scope-dialog .workspace-scope-switcher { grid-template-columns: 1fr; }

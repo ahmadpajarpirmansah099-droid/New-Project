@@ -11,10 +11,17 @@ const helpers = source.slice(source.indexOf('  const developerOutletKey ='), sou
 assert.ok(helpers.includes('function savedDeveloperOutlet'), 'developer outlet helpers must exist');
 
 function setup(storage) {
-  return vm.runInNewContext(helpers + ';({ savedDeveloperOutlet, rememberDeveloperOutlet, forgetDeveloperOutlet })', {
+  return vm.runInNewContext(helpers + ';({ savedDeveloperOutlet, rememberDeveloperOutlet, forgetDeveloperOutlet, divisionCloseBlocked })', {
     window: { sessionStorage: storage }
   });
 }
+
+test('the last open division of an outlet cannot be closed', () => {
+  const { divisionCloseBlocked } = setup({});
+  const bar = { id: 'bar', is_active: true }, kitchen = { id: 'kitchen', is_active: true }, old = { id: 'old', is_active: false };
+  assert.equal(divisionCloseBlocked([bar, kitchen, old], 'bar'), false);
+  assert.equal(divisionCloseBlocked([bar, old], 'bar'), true);
+});
 
 test('developer outlet survives refresh only for the same account and an available outlet', () => {
   const values = new Map();
