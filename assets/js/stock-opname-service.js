@@ -15,8 +15,8 @@
   async function rpc(name,args){
     const token=generation,c=client,ctx=context;
     if(!c||!ctx)throw Error('Sesi Stock Opname belum siap.');
-    const auth=await c.auth.getUser();
-    if(token!==generation||auth.error||auth.data?.user?.id!==ctx.userId)throw Error('Sesi berubah. Masuk kembali.');
+    const auth=await c.auth.getSession();
+    if(token!==generation||auth.error||auth.data?.session?.user?.id!==ctx.userId)throw Error('Sesi berubah. Masuk kembali.');
     const res=await c.rpc(name,args);
     if(token!==generation)throw Error('Workspace berubah. Operasi dibatalkan.');
     if(res.error){

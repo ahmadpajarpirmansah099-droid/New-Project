@@ -6,7 +6,7 @@
   const ARRAY_FIELDS = ['masterItems', 'wips', 'wipRecipeLines', 'menus', 'menuRecipeLines'];
   let client = null, workspaceId = null, divisionId = null, moduleKey = null;
   let cache = createEmpty(), persistedCache = createEmpty(), ready = false, writeQueue = Promise.resolve();
-  let sessionGeneration = 0, sessionAbortController = null, persistedAt = null, queuedWriteId = 0;
+  let sessionGeneration = 0, sessionAbortController = null, persistedAt = null, queuedWriteId = 0, membershipCheckedGeneration = 0;
 
   function createEmpty() {
     return {
@@ -51,24 +51,26 @@
   async function assertSession(expectedGeneration) {
     const capturedClient = client, capturedWorkspaceId = workspaceId, capturedDivisionId = divisionId;
     assertCurrent(expectedGeneration, capturedClient, capturedWorkspaceId, capturedDivisionId);
-    if (!capturedClient?.auth || typeof capturedClient.auth.getUser !== 'function') {
+    if (!capturedClient?.auth || typeof capturedClient.auth.getSession !== 'function') {
       throw new Error('Sesi akun tidak dapat diverifikasi. Silakan masuk kembali.');
     }
 
-    const authResult = await capturedClient.auth.getUser();
+    // Sign-in verified the user with the server; re-checks read the local session, and the database still enforces access.
+    const authResult = await capturedClient.auth.getSession();
     assertCurrent(expectedGeneration, capturedClient, capturedWorkspaceId, capturedDivisionId);
-    if (authResult.error || !authResult.data?.user?.id) throw new Error('Sesi akun tidak valid. Silakan masuk kembali.');
+    const userId = authResult.data?.session?.user?.id;
+    if (authResult.error || !userId) throw new Error('Sesi akun tidak valid. Silakan masuk kembali.');
 
     const authContext = root.AppAuth?.getContext?.();
-    if (!authContext || authContext.userId !== authResult.data.user.id ||
+    if (!authContext || authContext.userId !== userId ||
         authContext.workspaceId !== capturedWorkspaceId || authContext.activeDivisionId !== capturedDivisionId) {
       throw new Error('Identitas akun, workspace, atau divisi tidak cocok. Operasi Master Data diblokir.');
     }
 
-    if (authContext.role !== 'developer') {
+    if (authContext.role !== 'developer' && membershipCheckedGeneration !== expectedGeneration) {
       const membershipQuery = withSessionSignal(
         capturedClient.from('workspace_memberships').select('workspace_id')
-          .eq('user_id', authResult.data.user.id).eq('workspace_id', capturedWorkspaceId),
+          .eq('user_id', userId).eq('workspace_id', capturedWorkspaceId),
         expectedGeneration
       );
       const membershipResult = await membershipQuery.maybeSingle();
@@ -76,16 +78,17 @@
       if (membershipResult.error || !membershipResult.data || membershipResult.data.workspace_id !== capturedWorkspaceId) {
         throw new Error('Akses ditolak: akun bukan anggota workspace aktif.');
       }
+      membershipCheckedGeneration = expectedGeneration;
     }
 
     const latestContext = root.AppAuth?.getContext?.();
-    if (!latestContext || latestContext.userId !== authResult.data.user.id ||
+    if (!latestContext || latestContext.userId !== userId ||
         latestContext.workspaceId !== capturedWorkspaceId || latestContext.activeDivisionId !== capturedDivisionId) {
       throw new Error('Identitas akun atau workspace berubah. Operasi Master Data dibatalkan.');
     }
 
     return {
-      generation: expectedGeneration, client: capturedClient, userId: authResult.data.user.id,
+      generation: expectedGeneration, client: capturedClient, userId,
       workspaceId: capturedWorkspaceId, divisionId: capturedDivisionId
     };
   }

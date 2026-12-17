@@ -66,22 +66,31 @@
     setMessage(visibleMessage);
   }
 
-  async function buildWorkspaceContext(userId, email, profile, workspaces, selectedWorkspaceId, divisionSelection, isCurrent) {
+  // knownMemberships: the rows sign-in already read, so they are not fetched again.
+  async function buildWorkspaceContext(userId, email, profile, workspaces, selectedWorkspaceId, divisionSelection, isCurrent, knownMemberships) {
     const workspace = workspaces.find((item) => item.id === selectedWorkspaceId);
     if (!workspace) throw new Error('Outlet yang dipilih tidak ditemukan.');
-    const { data: membership, error: membershipError } = await supabaseClient.from('workspace_memberships')
-      .select('workspace_id, role').eq('user_id', userId).eq('workspace_id', selectedWorkspaceId).maybeSingle();
+    const isDeveloper = profile.role === 'developer';
+    // Independent reads run together; each extra round trip adds to every sign-in and outlet switch.
+    const [membershipResult, divisionsResult, linksResult] = await Promise.all([
+      isDeveloper ? { data: null, error: null }
+        : knownMemberships ? { data: knownMemberships.find((item) => item.workspace_id === selectedWorkspaceId) || null, error: null }
+        : supabaseClient.from('workspace_memberships').select('workspace_id, role')
+          .eq('user_id', userId).eq('workspace_id', selectedWorkspaceId).maybeSingle(),
+      supabaseClient.from('divisions').select('id, name, is_active')
+        .eq('workspace_id', selectedWorkspaceId).eq('is_active', true).order('name'),
+      isDeveloper ? { data: null, error: null }
+        : supabaseClient.from('workspace_division_memberships').select('division_id')
+          .eq('workspace_id', selectedWorkspaceId).eq('user_id', userId)
+    ]);
     if (isCurrent && !isCurrent()) return null;
-    if (profile.role !== 'developer' && (membershipError || !membership)) throw new Error('Akses ke outlet ini tidak tersedia.');
-    const { data: divisions, error: divisionsError } = await supabaseClient.from('divisions')
-      .select('id, name, is_active').eq('workspace_id', selectedWorkspaceId).eq('is_active', true).order('name');
-    if (isCurrent && !isCurrent()) return null;
-    if (divisionsError || !divisions?.length) throw new Error('Daftar divisi outlet belum dapat dimuat.');
+    const membership = membershipResult.data;
+    if (!isDeveloper && (membershipResult.error || !membership)) throw new Error('Akses ke outlet ini tidak tersedia.');
+    const divisions = divisionsResult.data;
+    if (divisionsResult.error || !divisions?.length) throw new Error('Daftar divisi outlet belum dapat dimuat.');
     let assignedDivisions = divisions;
-    if (profile.role !== 'developer' && membership.role !== 'admin') {
-      const { data: links, error } = await supabaseClient.from('workspace_division_memberships')
-        .select('division_id').eq('workspace_id', selectedWorkspaceId).eq('user_id', userId);
-      if (isCurrent && !isCurrent()) return null;
+    if (!isDeveloper && membership.role !== 'admin') {
+      const { data: links, error } = linksResult;
       if (error || !links?.length) throw new Error('Akun belum ditugaskan ke divisi.');
       const allowed = new Set(links.map((item) => item.division_id));
       assignedDivisions = divisions.filter((item) => allowed.has(item.id));
@@ -193,8 +202,8 @@
     workspaceSwitchBusy=true;renderScopeSelectors();
     const generation=++activationGeneration,userId=activeUserId,current=authContext;
     try{
-      const {data,error}=await supabaseClient.auth.getUser();
-      if(error || data?.user?.id!==userId || generation!==activationGeneration)throw new Error('Sesi akun berubah. Silakan masuk kembali.');
+      const {data,error}=await supabaseClient.auth.getSession();
+      if(error || data?.session?.user?.id!==userId || generation!==activationGeneration)throw new Error('Sesi akun berubah. Silakan masuk kembali.');
       const next=await buildWorkspaceContext(userId,current.email,activeProfile,current.workspaces,workspaceId,divisionSelection,()=>generation===activationGeneration);
       if(!next || generation!==activationGeneration)return;
       authContext=next;document.body.classList.add('workspace-switching');
@@ -267,8 +276,11 @@
     setLoading(true);
     setMessage('Memverifikasi izin akun...', 'success');
 
-    const { data: profile, error } = await supabaseClient.from('profiles')
-      .select('id, display_name, role').eq('id', userId).single();
+    const [profileResult, membershipResult] = await Promise.all([
+      supabaseClient.from('profiles').select('id, display_name, role').eq('id', userId).single(),
+      supabaseClient.from('workspace_memberships').select('workspace_id, role').eq('user_id', userId)
+    ]);
+    const { data: profile, error } = profileResult;
 
     if (!isCurrent()) return;
     if (error || !profile || !['developer', 'admin', 'service'].includes(profile.role)) {
@@ -277,9 +289,7 @@
       return;
     }
 
-    const { data: memberships, error: membershipError } = await supabaseClient.from('workspace_memberships')
-      .select('workspace_id, role').eq('user_id', userId);
-    if (!isCurrent()) return;
+    const { data: memberships, error: membershipError } = membershipResult;
     if (membershipError || (profile.role !== 'developer' && !memberships?.length)) {
       await supabaseClient.auth.signOut({ scope: 'local' }); showLogin('Akun belum terhubung ke workspace. Hubungi Developer.'); return;
     }
@@ -300,7 +310,7 @@
     const selectedWorkspaceId=profile.role==='developer'
       ? savedDeveloperOutlet(userId,workspaces)||defaultWorkspaceId : defaultWorkspaceId;
     let nextContext;
-    try{nextContext=await buildWorkspaceContext(userId,session.user.email||'',profile,workspaces,selectedWorkspaceId,null,isCurrent);}
+    try{nextContext=await buildWorkspaceContext(userId,session.user.email||'',profile,workspaces,selectedWorkspaceId,null,isCurrent,memberships);}
     catch(contextError){await supabaseClient.auth.signOut({ scope: 'local' });showLogin(contextError.message||'Workspace akun belum dapat dimuat.');return;}
     if(!nextContext||!isCurrent())return;
     activeProfile=profile;activeUserId=userId;authContext=nextContext;renderScopeSelectors();
@@ -324,8 +334,9 @@
     const generation = activationGeneration;
     if (!supabaseClient || !authContext || activeUserId !== expectedUserId ||
         authContext.userId !== expectedUserId || authContext.workspaceId !== expectedWorkspaceId) return false;
-    const { data, error } = await supabaseClient.auth.getUser();
-    if (error || data?.user?.id !== expectedUserId || generation !== activationGeneration ||
+    // Sign-in already asked the server; this re-check only needs the local session.
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error || data?.session?.user?.id !== expectedUserId || generation !== activationGeneration ||
         activeUserId !== expectedUserId || authContext?.workspaceId !== expectedWorkspaceId) return false;
     document.body.classList.remove('auth-locked', 'workspace-switching');
     document.body.classList.add('auth-ready');

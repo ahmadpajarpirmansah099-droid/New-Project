@@ -7,7 +7,7 @@
   let writeQueue = Promise.resolve();
   let pendingWrites = 0;
   let writesStarted = 0;
-  let serviceGeneration = 0;
+  let serviceGeneration = 0, membershipCheckedGeneration = 0;
   let persistedGuestRows = new Map();
   let persistedReservationRows = new Map();
   let guestVersions = new Map();
@@ -129,16 +129,19 @@
     if (!client || !workspaceId || expectedGeneration !== serviceGeneration) throw new Error('Sesi workspace berubah. Operasi dibatalkan.');
     const currentClient = client;
     const currentWorkspaceId = workspaceId;
-    const { data: authData, error: authError } = await currentClient.auth.getUser();
+    // Sign-in verified the user with the server; re-checks read the local session, and the database still enforces access.
+    const { data: authData, error: authError } = await currentClient.auth.getSession();
     if (expectedGeneration !== serviceGeneration || currentClient !== client || currentWorkspaceId !== workspaceId) throw new Error('Sesi workspace berubah. Operasi dibatalkan.');
-    if (authError || !authData?.user?.id) throw new Error('Sesi akun tidak valid. Silakan masuk kembali.');
+    const userId = authData?.session?.user?.id;
+    if (authError || !userId) throw new Error('Sesi akun tidak valid. Silakan masuk kembali.');
     const context = root.AppAuth?.getContext?.();
-    if (!context || context.userId !== authData.user.id || context.workspaceId !== currentWorkspaceId) throw new Error('Identitas akun dan workspace tidak cocok. Operasi diblokir.');
-    if (context.role !== 'developer') {
+    if (!context || context.userId !== userId || context.workspaceId !== currentWorkspaceId) throw new Error('Identitas akun dan workspace tidak cocok. Operasi diblokir.');
+    if (context.role !== 'developer' && membershipCheckedGeneration !== expectedGeneration) {
       const { data: membership, error: membershipError } = await currentClient.from('workspace_memberships')
-        .select('workspace_id').eq('user_id', authData.user.id).eq('workspace_id', currentWorkspaceId).maybeSingle();
+        .select('workspace_id').eq('user_id', userId).eq('workspace_id', currentWorkspaceId).maybeSingle();
       if (expectedGeneration !== serviceGeneration || currentClient !== client || currentWorkspaceId !== workspaceId) throw new Error('Sesi workspace berubah. Operasi dibatalkan.');
       if (membershipError || !membership) throw new Error('Akses ditolak: akun bukan anggota workspace aktif.');
+      membershipCheckedGeneration = expectedGeneration;
     }
     return { workspaceId: currentWorkspaceId, generation: expectedGeneration };
   }
