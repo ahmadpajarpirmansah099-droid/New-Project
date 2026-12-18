@@ -4746,20 +4746,7 @@ body.auth-ready .auth-screen{display:none}
 body.scope-picker-open{overflow:hidden}
 @keyframes scopeFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes scopeSheetIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
-.division-overview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
-.division-overview-heading .page-title{margin-top:4px}
-.division-overview-refresh{min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#43536d;font-size:11px;font-weight:700}
-.division-overview-list{display:grid;gap:12px}
-.division-overview-card{padding:16px;border:1px solid #e8edf3;border-radius:17px;background:#fff;box-shadow:0 5px 18px rgba(25,42,70,.035)}
-.division-overview-card h2{margin:0 0 12px;font-weight:800}
-.division-overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-.division-overview-metrics div{min-width:0;border-radius:10px;}
-.division-overview-metrics span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.division-overview-metrics strong{display:block;margin-top:4px;color:#263752;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
-.division-overview-note{margin:15px 2px;line-height:1.6}
-.division-overview-loading,.division-overview-error{padding:22px 16px;border:1px dashed #dce3ec;border-radius:14px;color:#7c8798;font-size:12px;text-align:center}
 @media(max-width:520px){.workspace-scope-switcher{justify-content:stretch;padding:6px}.scope-trigger{max-width:none;height:42px;padding:0 11px;font-size:13px}.scope-picker-sheet{width:calc(100% - 24px);padding-right:14px;padding-left:14px}}
-@media(max-width:360px){.division-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Keep the active workspace visible while Developer changes outlet/division. */
 body.workspace-switching .app{pointer-events:none;opacity:.62;transition:opacity .18s ease}
@@ -9813,7 +9800,7 @@ button, input, select, textarea { font-family: var(--ui-font); }
 
 /* Shared controls; semantic destructive/success treatments remain separate. */
 .primary, .secondary, .md-primary, .wip-primary, .menu-primary,
-.md-export-button, .division-overview-refresh {
+.md-export-button {
   border-radius: var(--ui-radius-control);
   box-shadow: var(--ui-shadow-control);
 }
@@ -9972,16 +9959,6 @@ button, input, select, textarea { font-family: var(--ui-font); }
 .md-item-actions .md-more, .md-item-actions .md-status-action,
 .wip-card-actions button, .menu-card-actions button { min-height: 40px; font-size: 12px; }
 .md-empty p, .md-error p, .wip-empty p, .menu-empty p { font-size: 12px; line-height: 1.6; }
-
-/* Division summaries keep their original status meanings. */
-.division-overview-card {
-  border-color: var(--line); border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow-card);
-}
-.division-overview-metrics strong { font-variant-numeric: tabular-nums; }
-.division-overview-card h2 { color: var(--ink); font-family: var(--ui-heading-font); font-size: 18px; }
-.division-overview-metrics div { background: var(--ui-surface-soft); padding: 12px; }
-.division-overview-metrics span { color: var(--muted); font-size: 11px; }
-.division-overview-note { color: var(--muted); font-size: 12px; }
 
 /* Desktop: align sections without changing rail geometry or list capacity. */
 @media (min-width: 900px) {

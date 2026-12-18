@@ -108,7 +108,7 @@
     return { userId, email, role:profile.role, workspaceId:selectedWorkspaceId, workspaceName:workspace.name,
       workspaceRole:profile.role === 'developer' ? 'developer' : membership.role, workspaces, divisions:assignedDivisions,
       activeDivisionId:selected.id, activeDivisionName:selected.name,
-      divisionMode:'single', isGlobalDeveloper:profile.role === 'developer' };
+      isGlobalDeveloper:profile.role === 'developer' };
   }
   function closeScopeDropdowns() {
     ['Outlet','Division'].forEach((name) => {

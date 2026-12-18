@@ -30,9 +30,3 @@ test('Master Barang, WIP, recipes, and Menu remain integrated', () => {
   assert.match(store, /wipRecipeLines/);
   assert.match(store, /menuRecipeLines/);
 });
-
-test('All Divisions summary no longer depends on Daily SO tables', () => {
-  const startup = read('assets/js/app-startup.js');
-  assert.match(startup, /workspace_module_state/);
-  assert.doesNotMatch(startup, /daily_stock_counts|stockResult|Daily SO/i);
-});

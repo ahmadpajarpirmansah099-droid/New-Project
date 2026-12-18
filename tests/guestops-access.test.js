@@ -18,10 +18,9 @@ function canAccess(context) {
   return vm.runInNewContext(accessFunction + ';canAccessGuestOperations();', runtime);
 }
 
-function developer(divisionName, divisionMode = 'single') {
+function developer(divisionName) {
   return {
     isGlobalDeveloper: true,
-    divisionMode,
     activeDivisionId: 'active',
     activeDivisionName: divisionName,
     divisions: [{ id: 'active', name: divisionName }]
@@ -30,10 +29,6 @@ function developer(divisionName, divisionMode = 'single') {
 
 test('Developer can open Guest Operations in Service division', () => {
   assert.equal(canAccess(developer('Service')), true);
-});
-
-test('Developer cannot open Guest Operations in all-divisions mode', () => {
-  assert.equal(canAccess(developer('Bar', 'all')), false);
 });
 
 for (const division of ['Bar', 'Kitchen', 'Pastry']) {
@@ -46,7 +41,6 @@ test('Service role can open Guest Operations only in Service division', () => {
   const context = {
     isGlobalDeveloper: false,
     workspaceRole: 'service',
-    divisionMode: 'single',
     activeDivisionId: 'active',
     divisions: [{ id: 'active', name: 'Service' }]
   };
@@ -59,7 +53,6 @@ test('Service role can open Guest Operations only in Service division', () => {
 test('Developer access follows the active division ID, not the first listed division', () => {
   assert.equal(canAccess({
     isGlobalDeveloper: true,
-    divisionMode: 'single',
     activeDivisionId: 'service-id',
     activeDivisionName: 'Service',
     divisions: [

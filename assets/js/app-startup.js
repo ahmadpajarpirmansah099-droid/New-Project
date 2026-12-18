@@ -51,10 +51,9 @@ function resolveWorkspaceLandingPage(requestedPage, authContext, hasGuestOpsAcce
   const requestedPageExists = requestedPage && $('page-' + requestedPage) &&
     (requestedPage !== 'stock-opname' || window.StockOpnameService?.available());
   const guestPageUnavailable = GUEST_OPERATION_PAGES.includes(requestedPage) && !hasGuestOpsAccess;
-  const divisionsOverviewUnavailable = requestedPage === 'all-divisions' && authContext.divisionMode !== 'all';
   const developerPageUnavailable = requestedPage === 'vouchers' && !authContext.isGlobalDeveloper;
 
-  if (requestedPageExists && !guestPageUnavailable && !divisionsOverviewUnavailable && !developerPageUnavailable) return requestedPage;
+  if (requestedPageExists && !guestPageUnavailable && !developerPageUnavailable) return requestedPage;
   return hasGuestOpsAccess ? 'dashboard' : 'master-items';
 }
 
@@ -255,38 +254,6 @@ async function initializeWorkspace(event, switchingContext) {
   }
 }
 
-async function loadAllDivisionsOverview() {
-  const context=window.AppAuth?.getContext(), host=$('allDivisionsRoot'), subtitle=$('allDivisionsSubtitle');
-  if(!host || !context?.isGlobalDeveloper || context.divisionMode!=='all') return;
-  if(subtitle) subtitle.textContent='Ringkasan data per divisi · '+context.workspaceName;
-  host.innerHTML='<div class="division-overview-loading">Memuat ringkasan divisi...</div>';
-  try {
-    const client=window.AppAuth.getClient(), ids=context.divisions.map((division)=>division.id);
-    const moduleResult=await client.from('workspace_module_state').select('division_id,payload').eq('workspace_id',context.workspaceId).in('division_id',ids);
-    if(moduleResult.error) throw moduleResult.error;
-    const latest=window.AppAuth.getContext();
-    if(!latest || latest.workspaceId!==context.workspaceId || latest.divisionMode!=='all') return;
-    const summaries=context.divisions.map((division)=>{
-      const rows=(moduleResult.data||[]).filter((row)=>row.division_id===division.id);
-      const payload=rows.reduce((combined,row)=>Object.assign(combined,row.payload||{}),{});
-      return {name:division.name,items:Array.isArray(payload.masterItems)?payload.masterItems.length:0,
-        wips:Array.isArray(payload.wips)?payload.wips.length:0,menus:Array.isArray(payload.menus)?payload.menus.length:0};
-    });
-    const totals=summaries.reduce((sum,item)=>({items:sum.items+item.items,wips:sum.wips+item.wips,menus:sum.menus+item.menus}),{items:0,wips:0,menus:0});
-    host.innerHTML='<article class="division-overview-card"><h2>Total outlet</h2><div class="division-overview-metrics">'+
-      '<div><span>Master Barang</span><strong>'+totals.items+'</strong></div><div><span>Resep WIP</span><strong>'+totals.wips+'</strong></div>'+
-      '<div><span>Menu</span><strong>'+totals.menus+'</strong></div></div></article>'+
-      summaries.map((item)=>'<article class="division-overview-card"><h2>'+escapeHtmlText(item.name)+'</h2><div class="division-overview-metrics">'+
-      '<div><span>Master Barang</span><strong>'+item.items+'</strong></div><div><span>Resep WIP</span><strong>'+item.wips+'</strong></div>'+
-      '<div><span>Menu</span><strong>'+item.menus+'</strong></div></div></article>').join('');
-  } catch(error) {
-    console.error('All divisions overview failed:',error);
-    host.innerHTML='<div class="division-overview-error">Ringkasan belum dapat dimuat. Periksa koneksi lalu tekan Muat ulang.</div>';
-  }
-}
-function escapeHtmlText(value) {
-  return String(value==null?'':value).replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-}
 window.addEventListener('app:auth-ready',(event)=>initializeWorkspace(event,false));
 window.addEventListener('app:workspace-context-changed',(event)=>initializeWorkspace(event,true));
 
