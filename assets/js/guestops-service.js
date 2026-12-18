@@ -140,7 +140,8 @@
       const { data: membership, error: membershipError } = await currentClient.from('workspace_memberships')
         .select('workspace_id').eq('user_id', userId).eq('workspace_id', currentWorkspaceId).maybeSingle();
       if (expectedGeneration !== serviceGeneration || currentClient !== client || currentWorkspaceId !== workspaceId) throw new Error('Sesi workspace berubah. Operasi dibatalkan.');
-      if (membershipError || !membership) throw new Error('Akses ditolak: akun bukan anggota workspace aktif.');
+      if (membershipError) throw membershipError; // a failed read is not "no access": sign-in tells a dropped connection apart
+      if (!membership) throw new Error('Akses ditolak: akun bukan anggota workspace aktif.');
       membershipCheckedGeneration = expectedGeneration;
     }
     return { workspaceId: currentWorkspaceId, generation: expectedGeneration };

@@ -12,6 +12,11 @@
   let workspaceSwitchBusy = false;
   // Keep activation errors visible even if a delayed SIGNED_OUT event arrives.
   let persistentLoginMessage = '';
+  // A request that got no answer (weak signal, offline) is not a missing permission: the session stays, so a
+  // reload signs back in without the password. Database reads report it as "TypeError: <browser text>".
+  const CONNECTION_MESSAGE = 'Koneksi ke server terputus. Periksa internet lalu muat ulang halaman.';
+  const isConnectionError = (error) => ['AuthRetryableFetchError', 'FunctionsFetchError'].includes(error?.name) ||
+    /^TypeError: /.test(String(error?.message || ''));
 
   const developerOutletKey = (userId) => 'guestops_dev_outlet:' + userId;
   function savedDeveloperOutlet(userId, workspaces) {
@@ -84,6 +89,8 @@
           .eq('workspace_id', selectedWorkspaceId).eq('user_id', userId)
     ]);
     if (isCurrent && !isCurrent()) return null;
+    const lost = [membershipResult, divisionsResult, linksResult].find((result) => isConnectionError(result.error));
+    if (lost) throw lost.error;
     const membership = membershipResult.data;
     if (!isDeveloper && (membershipResult.error || !membership)) throw new Error('Akses ke outlet ini tidak tersedia.');
     const divisions = divisionsResult.data;
@@ -267,6 +274,7 @@
     const isCurrent = () => generation === activationGeneration;
     const verifyLiveUser = async () => {
       const { data, error: authError } = await supabaseClient.auth.getUser();
+      if (isConnectionError(authError) && isCurrent()) showLogin(CONNECTION_MESSAGE);
       return !authError && data?.user?.id === userId && isCurrent();
     };
     if (!(await verifyLiveUser())) return;
@@ -284,26 +292,25 @@
 
     if (!isCurrent()) return;
     if (error || !profile || !['developer', 'admin', 'service'].includes(profile.role)) {
-      await supabaseClient.auth.signOut({ scope: 'local' });
-      showLogin('Akun belum memiliki izin akses. Hubungi Developer untuk pengaturan role.');
+      await failActivation('Akun belum memiliki izin akses. Hubungi Developer untuk pengaturan role.', error);
       return;
     }
 
     const { data: memberships, error: membershipError } = membershipResult;
     if (membershipError || (profile.role !== 'developer' && !memberships?.length)) {
-      await supabaseClient.auth.signOut({ scope: 'local' }); showLogin('Akun belum terhubung ke workspace. Hubungi Developer.'); return;
+      await failActivation('Akun belum terhubung ke workspace. Hubungi Developer.', membershipError); return;
     }
     let workspaces=[];
     if(profile.role==='developer'){
       const {data,error:workspaceError}=await supabaseClient.from('workspaces').select('id,name').order('name');
       if(!isCurrent())return;
-      if(workspaceError||!data?.length){await supabaseClient.auth.signOut({ scope: 'local' });showLogin('Daftar outlet belum dapat dimuat. Hubungi Developer.');return;}
+      if(workspaceError||!data?.length){await failActivation('Daftar outlet belum dapat dimuat. Hubungi Developer.',workspaceError);return;}
       workspaces=data;
     }else{
       const selectedMembership=memberships[0];
       const {data,error:workspaceError}=await supabaseClient.from('workspaces').select('id,name').eq('id',selectedMembership.workspace_id).single();
       if(!isCurrent())return;
-      if(workspaceError||!data){await supabaseClient.auth.signOut({ scope: 'local' });showLogin('Outlet akun belum dapat dimuat. Hubungi Developer.');return;}
+      if(workspaceError||!data){await failActivation('Outlet akun belum dapat dimuat. Hubungi Developer.',workspaceError);return;}
       workspaces=[data];
     }
     const defaultWorkspaceId=memberships?.[0]?.workspace_id||workspaces[0].id;
@@ -311,7 +318,7 @@
       ? savedDeveloperOutlet(userId,workspaces)||defaultWorkspaceId : defaultWorkspaceId;
     let nextContext;
     try{nextContext=await buildWorkspaceContext(userId,session.user.email||'',profile,workspaces,selectedWorkspaceId,null,isCurrent,memberships);}
-    catch(contextError){await supabaseClient.auth.signOut({ scope: 'local' });showLogin(contextError.message||'Workspace akun belum dapat dimuat.');return;}
+    catch(contextError){await failActivation(contextError.message||'Workspace akun belum dapat dimuat.',contextError);return;}
     if(!nextContext||!isCurrent())return;
     activeProfile=profile;activeUserId=userId;authContext=nextContext;renderScopeSelectors();
     const displayName = profile.display_name || session.user.email || 'User';
@@ -342,11 +349,13 @@
     document.body.classList.add('auth-ready');
     rememberDeveloperOutlet(authContext);
     setLoading(false);
+    persistentLoginMessage = ''; // a session kept after a dropped connection can open without a new sign-in
     setMessage('');
     return true;
   }
 
-  async function failActivation(message) {
+  async function failActivation(message, error) {
+    if (isConnectionError(error)) { showLogin(CONNECTION_MESSAGE); return; }
     // Let Supabase finish signing out before showing the reason; SIGNED_OUT
     // also calls showLogin('') and would otherwise erase the error immediately.
     if (supabaseClient) {
@@ -380,6 +389,7 @@
     if (loginError || !loginData?.access_token || !loginData?.refresh_token) {
       setMessage(loginError?.context?.status === 429
         ? 'Terlalu banyak percobaan masuk. Tunggu beberapa menit lalu coba lagi.'
+        : isConnectionError(loginError) ? CONNECTION_MESSAGE
         : 'Email atau password tidak sesuai, atau akun belum dapat digunakan.');
       setLoading(false);
       isSubmitting = false;

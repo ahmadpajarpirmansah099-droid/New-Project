@@ -75,7 +75,8 @@
       );
       const membershipResult = await membershipQuery.maybeSingle();
       assertCurrent(expectedGeneration, capturedClient, capturedWorkspaceId, capturedDivisionId);
-      if (membershipResult.error || !membershipResult.data || membershipResult.data.workspace_id !== capturedWorkspaceId) {
+      if (membershipResult.error) throw membershipResult.error; // a failed read is not "no access": sign-in tells a dropped connection apart
+      if (!membershipResult.data || membershipResult.data.workspace_id !== capturedWorkspaceId) {
         throw new Error('Akses ditolak: akun bukan anggota workspace aktif.');
       }
       membershipCheckedGeneration = expectedGeneration;

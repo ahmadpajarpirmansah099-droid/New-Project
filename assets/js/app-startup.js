@@ -251,7 +251,7 @@ async function initializeWorkspace(event, switchingContext) {
     const message = detail
       ? 'Workspace gagal dimuat: ' + detail + '. Silakan masuk kembali.'
       : 'Data workspace gagal dimuat. Silakan masuk kembali.';
-    await window.AppAuth.failActivation(message);
+    await window.AppAuth.failActivation(message, error);
   }
 }
 
