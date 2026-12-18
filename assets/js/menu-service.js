@@ -91,8 +91,9 @@
     if (!menu) return { valid: false, reason: 'Data menu tidak ditemukan.' };
     if (menu.status !== ACTIVE) return { valid: false, reason: 'Menu ' + menu.nama_menu + ' berstatus nonaktif.' };
     const sellingPrice = Number(menu.harga_jual);
-    if (!Number.isFinite(sellingPrice) || sellingPrice <= 0) {
-      return { valid: false, reason: 'Harga jual menu harus lebih besar dari 0.' };
+    // A free menu (price 0) is allowed by the form; it still has a cost, just no margin percentage.
+    if (!Number.isFinite(sellingPrice) || sellingPrice < 0) {
+      return { valid: false, reason: 'Harga jual menu tidak boleh negatif.' };
     }
 
     const lines = getLines(data, menu.id);
@@ -161,7 +162,7 @@
       hpp_per_serving: total,
       selling_price: sellingPrice,
       margin_amount: sellingPrice - total,
-      margin_pct: ((sellingPrice - total) / sellingPrice) * 100,
+      margin_pct: sellingPrice > 0 ? ((sellingPrice - total) / sellingPrice) * 100 : null,
       is_estimated: estimated,
       details: details
     };

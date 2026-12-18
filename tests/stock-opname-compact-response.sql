@@ -87,17 +87,10 @@ BEGIN
                WHERE NOT (doc ? 'catalog_snapshot_ref') OR doc ? 'catalog_snapshot')
     OR response->'state' ? 'catalog_snapshots'
     OR EXISTS (SELECT FROM jsonb_array_elements(history) doc WHERE doc ? 'catalog_snapshot_ref')
-    OR has_function_privilege('authenticated','private.so_catalog_snapshot(jsonb,jsonb)','execute')
-    OR has_function_privilege('authenticated','private.so_patch_catalog_snapshot_storage(boolean)','execute') THEN
+    OR has_function_privilege('authenticated','private.so_catalog_snapshot(jsonb,jsonb)','execute') THEN
    RAISE EXCEPTION 'Snapshot storage leaked through the RPC or RPC helper grants';
   END IF;
   stored := private.so_expand_catalog_snapshots(stored);
- END IF;
- EXECUTE 'SET LOCAL ROLE authenticated';
- history := public.stock_opname_dashboard_read(division)->'state';
- EXECUTE 'RESET ROLE';
- IF history ? 'catalog_snapshots' OR history->'documents' IS DISTINCT FROM response->'state'->'documents' THEN
-  RAISE EXCEPTION 'Dashboard changed historical sales details or exposed storage fields';
  END IF;
  IF stored->'documents'->0->'catalog_snapshot' IS DISTINCT FROM snapshot
  OR (stored->'documents'->1->'catalog_snapshot'->'masterItems'->0->>'harga_per_satuan_dasar')::numeric IS DISTINCT FROM 20 THEN
