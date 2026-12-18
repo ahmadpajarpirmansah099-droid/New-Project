@@ -12,6 +12,9 @@
   function number(value) {
     return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
   }
+  function percent(value) {
+    return value == null ? '—' : number(value) + '%';
+  }
   function money(value) {
     return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
   }
@@ -157,7 +160,7 @@ function findComponent(type, id) {
         renderHppDetails(hpp.details, 1, 0, root.MenuService.getLines(menu.id)) +
         '<div class="recipe-breakdown-summary"><span>Total HPP per porsi</span><b>' + money(hpp.hpp_per_serving) + '</b></div>' +
         '<div class="recipe-breakdown-summary"><span>Harga jual</span><b>' + money(hpp.selling_price) + '</b></div>' +
-        '<div class="recipe-breakdown-summary is-margin"><span>Margin kotor · ' + number(hpp.margin_pct) + '%</span><b>' + money(hpp.margin_amount) + '</b></div>'
+        '<div class="recipe-breakdown-summary is-margin"><span>Margin kotor · ' + percent(hpp.margin_pct) + '</span><b>' + money(hpp.margin_amount) + '</b></div>'
       : '<p class="menu-breakdown-empty">' + escapeHtml(hpp.reason) + '</p>';
     root.openSheet('<div class="menu-sheet menu-breakdown-sheet"><div class="menu-sheet-heading"><div><span class="menu-eyebrow">RINCIAN HPP</span><h2>' +
       escapeHtml(menu.nama_menu) + '</h2></div><button type="button" class="menu-close" data-menu-action="close" aria-label="Tutup">×</button></div>' +
@@ -171,7 +174,7 @@ function findComponent(type, id) {
       ? money(hpp.hpp_per_serving) + (hpp.is_estimated ? ' · Estimasi' : '')
       : 'Belum valid';
     const marginText = hpp.valid
-      ? number(hpp.margin_pct) + '% · ' + money(hpp.margin_amount)
+      ? percent(hpp.margin_pct) + ' · ' + money(hpp.margin_amount)
       : '—';
     return '<article class="menu-card">' +
       '<div class="menu-card-heading">' +

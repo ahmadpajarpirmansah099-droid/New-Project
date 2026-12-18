@@ -104,7 +104,7 @@ test('Menu HPP prefers last purchase price and does not mark the result estimate
   assert.equal(result.is_estimated, false);
 });
 
-test('Menu with zero selling price is invalid and has no margin percentage', () => {
+test('A free menu (price 0) shows its HPP but no margin percentage', () => {
   const { runtime } = createRuntime();
   const milk = addMilk(runtime);
   const menu = saveMenu(runtime, [{
@@ -112,9 +112,10 @@ test('Menu with zero selling price is invalid and has no margin percentage', () 
   }], { harga_jual: 0 });
 
   const result = runtime.MenuService.calculateHpp(menu.id);
-  assert.equal(result.valid, false);
-  assert.match(result.reason, /Harga jual menu harus lebih besar dari 0/);
-  assert.equal(Object.hasOwn(result, 'margin_pct'), false);
+  assert.equal(result.valid, true);
+  assert.equal(result.hpp_per_serving, 3200);
+  assert.equal(result.margin_amount, -3200);
+  assert.equal(result.margin_pct, null);
 });
 
 test('Missing material price makes Menu HPP invalid instead of zero', () => {
