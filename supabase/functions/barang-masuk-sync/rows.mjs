@@ -21,10 +21,23 @@ export function receiptFromRow(row, byName) {
   if (!byName.has(norm(name))) return { error: 'barang "' + name + '" tidak ada di Master Barang aktif' };
   const item = byName.get(norm(name));
   if (!item) return { error: 'nama "' + name + '" dipakai lebih dari satu barang di Master' };
-  const unit = (item.konversi_satuan || []).find((u) => norm(u.unit) === norm(row['Satuan']))?.unit;
-  if (!unit) return { error: 'satuan "' + row['Satuan'] + '" tidak ada di konversi ' + item.nama_barang };
-  const qty = Number(String(row['Jumlah'] ?? '').trim().replace(',', '.'));
-  if (!Number.isFinite(qty) || qty <= 0) return { error: 'jumlah "' + row['Jumlah'] + '" tidak valid' };
+  // The bot writes contents (Jumlah + Satuan, e.g. 30 LITER) and/or packages (Jumlah Kemasan + Kemasan,
+  // e.g. 3 KARTON); the first pair with a quantity and a unit from this item's Konversi wins.
+  const pairs = [[row['Jumlah'], row['Satuan']], [row['Jumlah Kemasan'], row['Kemasan']]]
+    .filter(([q]) => String(q ?? '').trim() !== '');
+  if (!pairs.length) return { error: 'jumlah kosong' };
+  let qty, unit;
+  for (const [q, u] of pairs) {
+    const n = Number(String(q).trim().replace(',', '.'));
+    const match = (item.konversi_satuan || []).find((k) => norm(k.unit) === norm(u))?.unit;
+    if (Number.isFinite(n) && n > 0 && match) { qty = n; unit = match; break; }
+  }
+  if (!unit) {
+    const [q, u] = pairs[0];
+    const n = Number(String(q).trim().replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0) return { error: 'jumlah "' + q + '" tidak valid' };
+    return { error: 'satuan "' + (u ?? '') + '" tidak ada di konversi ' + item.nama_barang };
+  }
   const day = String(row['Tanggal'] ?? '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: 'tanggal "' + day + '" tidak valid' };
   const note = ('WA: ' + String(row['Pesan Asli'] ?? '').trim()).slice(0, 200);

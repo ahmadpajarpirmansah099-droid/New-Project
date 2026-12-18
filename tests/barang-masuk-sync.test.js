@@ -28,6 +28,20 @@ test('an ok Sheet row becomes one Barang Masuk line in the Master unit', async (
     lines: [{ key: 'm:aj', qty: '1.5', unit: 'LITER', invoice_total: '', note: 'WA: jus apel 30l/3ctn' }] });
 });
 
+test('a row with only a package count uses Jumlah Kemasan and Kemasan', async () => {
+  const { catalogByName, receiptFromRow } = await load();
+  const byName = catalogByName({ active_scope_id: 's', masterItems: [{ id: 'fm', scope_id: 's', status: 'active', nama_barang: 'Freshmilk',
+    konversi_satuan: [{ unit: 'ML', factor: 1 }, { unit: 'KARTON', factor: 12000 }] }] });
+  const base = { 'ID Pesan': 'm', 'Nama Barang': 'Freshmilk', Tanggal: '2026-12-18', 'Pesan Asli': 'susu 1ctn' };
+  assert.deepEqual(receiptFromRow({ ...base, Jumlah: '', Satuan: '', 'Jumlah Kemasan': '1', Kemasan: 'Karton' }, byName).input.lines[0],
+    { key: 'm:fm', qty: '1', unit: 'KARTON', invoice_total: '', note: 'WA: susu 1ctn' });
+  // Contents win when both pairs are usable; an unknown contents unit falls back to the package pair.
+  assert.equal(receiptFromRow({ ...base, Jumlah: '500', Satuan: 'ml', 'Jumlah Kemasan': '1', Kemasan: 'Karton' }, byName).input.lines[0].unit, 'ML');
+  assert.equal(receiptFromRow({ ...base, Jumlah: '1', Satuan: 'Liter', 'Jumlah Kemasan': '1', Kemasan: 'Karton' }, byName).input.lines[0].unit, 'KARTON');
+  assert.match(receiptFromRow({ ...base, Jumlah: '', 'Jumlah Kemasan': '' }, byName).error, /jumlah kosong/);
+  assert.match(receiptFromRow({ ...base, Jumlah: '3', Satuan: '' }, byName).error, /satuan ""/);
+});
+
 test('rows the bot cannot match safely are refused with a reason', async () => {
   const { catalogByName, receiptFromRow } = await load();
   const byName = catalogByName(payload);
