@@ -144,7 +144,7 @@ function returnToGuestOperational() {
 }
 
 function setWorkspaceHeader(page) {
-  const isMasterWorkspace = ['master-items', 'wips', 'menus', 'all-divisions', 'stock-opname'].includes(page);
+  const isMasterWorkspace = ['master-items', 'wips', 'menus', 'stock-opname'].includes(page);
   const mark = $('workspaceBrandmark');
   const name = $('workspaceBrandname');
   const meta = $('workspaceBrandmeta');
@@ -163,7 +163,6 @@ function setWorkspaceHeader(page) {
     mark.classList.add('is-master');
     mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M4 7.5 12 12l8-4.5M12 12v9M8 5.3l8 4.5"/></svg>';
     const pageTitles = {
-      'all-divisions': 'RINGKASAN DIVISI',
       'master-items': 'MASTER BARANG',
       'wips': 'WIP PRODUKSI',
       'menus': 'MENU & RESEP',
@@ -293,7 +292,6 @@ function go(page) {
     toast('QR Voucher hanya tersedia untuk Developer.');
     return;
   }
-  document.body.dataset.divisionMode = currentContext?.divisionMode || 'single';
   if (!canAccessGuestOperations() && GUEST_OPERATION_PAGES.includes(page)) {
     toast('Guest Operational hanya tersedia untuk akun Service.');
     page = 'master-items';
@@ -314,7 +312,6 @@ function go(page) {
 
   if (page === 'settings') syncSeatingSettingInput();
   if (page === 'dashboard') dashboardCountUpPending = true;
-  if (page === 'all-divisions') loadAllDivisionsOverview();
   if (page === 'vouchers') window.VoucherUI?.show();
   // Coming back from a recap list keeps the loaded month instead of fetching it again.
   if (page === 'recap' && previousPage !== 'recap-list') loadRecap();

@@ -182,83 +182,13 @@
       '</styleSheet>';
   }
 
-  function crc32(bytes) {
-    let crc = 0xFFFFFFFF;
-    for (let index = 0; index < bytes.length; index += 1) {
-      crc ^= bytes[index];
-      for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xEDB88320 : 0);
-    }
-    return (crc ^ 0xFFFFFFFF) >>> 0;
-  }
-
-  function write16(view, offset, value) { view.setUint16(offset, value, true); }
-  function write32(view, offset, value) { view.setUint32(offset, value >>> 0, true); }
-
+  // The zip writer is shared with QR Voucher (voucher-print.js, loaded on every page); entries are stored uncompressed.
   function zipFiles(files) {
     const encoder = new TextEncoder();
-    const localParts = [];
-    const centralParts = [];
-    let localOffset = 0;
-    const now = new Date();
-    const zipTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
-    const zipDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
-
-    files.forEach(function (file) {
-      const name = encoder.encode(file.name);
-      const data = encoder.encode(file.content);
-      const checksum = crc32(data);
-      const localHeader = new Uint8Array(30 + name.length);
-      const localView = new DataView(localHeader.buffer);
-      write32(localView, 0, 0x04034B50);
-      write16(localView, 4, 20);
-      write16(localView, 6, 0x0800);
-      write16(localView, 8, 0);
-      write16(localView, 10, zipTime);
-      write16(localView, 12, zipDate);
-      write32(localView, 14, checksum);
-      write32(localView, 18, data.length);
-      write32(localView, 22, data.length);
-      write16(localView, 26, name.length);
-      write16(localView, 28, 0);
-      localHeader.set(name, 30);
-      localParts.push(localHeader, data);
-
-      const centralHeader = new Uint8Array(46 + name.length);
-      const centralView = new DataView(centralHeader.buffer);
-      write32(centralView, 0, 0x02014B50);
-      write16(centralView, 4, 20);
-      write16(centralView, 6, 20);
-      write16(centralView, 8, 0x0800);
-      write16(centralView, 10, 0);
-      write16(centralView, 12, zipTime);
-      write16(centralView, 14, zipDate);
-      write32(centralView, 16, checksum);
-      write32(centralView, 20, data.length);
-      write32(centralView, 24, data.length);
-      write16(centralView, 28, name.length);
-      write16(centralView, 30, 0);
-      write16(centralView, 32, 0);
-      write16(centralView, 34, 0);
-      write16(centralView, 36, 0);
-      write32(centralView, 38, 0);
-      write32(centralView, 42, localOffset);
-      centralHeader.set(name, 46);
-      centralParts.push(centralHeader);
-      localOffset += localHeader.length + data.length;
-    });
-
-    const centralSize = centralParts.reduce(function (total, part) { return total + part.length; }, 0);
-    const end = new Uint8Array(22);
-    const endView = new DataView(end.buffer);
-    write32(endView, 0, 0x06054B50);
-    write16(endView, 4, 0);
-    write16(endView, 6, 0);
-    write16(endView, 8, files.length);
-    write16(endView, 10, files.length);
-    write32(endView, 12, centralSize);
-    write32(endView, 16, localOffset);
-    write16(endView, 20, 0);
-    return new Blob(localParts.concat(centralParts, end), { type: MIME_TYPE });
+    const zip = root.VoucherPrint.zip(files.map(function (file) {
+      return { name: file.name, bytes: encoder.encode(file.content) };
+    }));
+    return new Blob([zip], { type: MIME_TYPE });
   }
 
   function makeWorkbookBlob(sheets) {

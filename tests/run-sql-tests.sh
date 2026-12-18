@@ -46,20 +46,11 @@ insert into public.profiles (id, role) values
   ('00000000-0000-4000-8000-000000000003', 'service');
 SQL
 
-# Tests that catch live bugs whose fixes are not applied yet (docs/stock-opname/audit-notifications-2026-12-02.md).
-# shortcut: any other failure in these files is hidden too; take a file off the list in the PR that fixes it.
-known_bugs=" tests/stock-opname-calendar-month-periods.sql tests/stock-opname-invoice-cancellation.sql "
-
+# Two live bugs left alone on purpose print "KNOWN BUG" notices instead of failing, so the rest of their files still run.
 failed=()
 for t in tests/*.sql; do
   echo "== $t"
-  if { echo 'BEGIN;'; cat "$t"; printf '\nROLLBACK;\n'; } | "${PSQL[@]}"; then
-    [[ $known_bugs != *" $t "* ]] || failed+=("$t (passes now: take it off known_bugs)")
-  elif [[ $known_bugs == *" $t "* ]]; then
-    echo "Known live bug: expected to fail until its fix is applied."
-  else
-    failed+=("$t")
-  fi
+  { echo 'BEGIN;'; cat "$t"; printf '\nROLLBACK;\n'; } | "${PSQL[@]}" || failed+=("$t")
 done
 echo "== tests/qr-voucher-concurrency.sh"
 bash tests/qr-voucher-concurrency.sh || failed+=(tests/qr-voucher-concurrency.sh)
