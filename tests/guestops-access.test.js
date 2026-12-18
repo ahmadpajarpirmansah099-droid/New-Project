@@ -77,3 +77,36 @@ test('Admin role cannot open Guest Operations even in Service division', () => {
     divisions: [{ id: 'active', name: 'Service' }]
   }), false);
 });
+
+const seatingMatch = appSource.match(/async function saveSeatingDuration\(\) \{[\s\S]*?\n\}/);
+assert.ok(seatingMatch, 'saveSeatingDuration must exist in app.js');
+
+async function saveSeating(context) {
+  const runtime = {
+    window: { AppAuth: { getContext: () => context } },
+    $: () => ({ value: '45' }),
+    state: { settings: { seatingDurationMinutes: 90 } },
+    seatingDurationMinutes: () => 90,
+    syncSeatingSettingInput() {},
+    updateSeatingCountdowns() {},
+    saves: 0,
+    toasts: []
+  };
+  runtime.save = async () => { runtime.saves += 1; return true; };
+  runtime.toast = (message) => runtime.toasts.push(message);
+  vm.runInNewContext(seatingMatch[0], runtime);
+  await runtime.saveSeatingDuration();
+  return runtime;
+}
+
+test('Service staff are told Seating Time is Developer-only instead of a false "saved"', async () => {
+  const service = await saveSeating({ isGlobalDeveloper: false, workspaceRole: 'service' });
+  assert.equal(service.saves, 0);
+  assert.equal(service.state.settings.seatingDurationMinutes, 90);
+  assert.deepEqual(service.toasts, ['Seating Time hanya bisa diubah Developer']);
+
+  const developer = await saveSeating({ isGlobalDeveloper: true });
+  assert.equal(developer.saves, 1);
+  assert.equal(developer.state.settings.seatingDurationMinutes, 45);
+  assert.deepEqual(developer.toasts, ['Durasi Seating Time disimpan']);
+});

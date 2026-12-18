@@ -99,6 +99,12 @@ function adjustSeatingDuration(change) {
 }
 
 async function saveSeatingDuration() {
+  // Of the accounts that see this page only Developer may write workspace settings; save() skips them for Service staff silently.
+  if (!window.AppAuth?.getContext()?.isGlobalDeveloper) {
+    toast('Seating Time hanya bisa diubah Developer');
+    syncSeatingSettingInput();
+    return;
+  }
   const input = $('seatingDurationInput');
   const value = Number(input?.value);
 
