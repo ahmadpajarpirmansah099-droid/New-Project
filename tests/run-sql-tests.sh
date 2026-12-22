@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a throwaway database from the schema baseline and the newer migrations, then runs every
-# database test: tests/*.sql (each rolled back) and tests/qr-voucher-concurrency.sh.
+# database test: tests/*.sql (each rolled back) and the two tests that need several connections.
 # Connection comes from PG* env vars. Never point it at a real database: it stops at
 # "role anon already exists" there, before changing anything.
 set -euo pipefail
@@ -52,7 +52,9 @@ for t in tests/*.sql; do
   echo "== $t"
   { echo 'BEGIN;'; cat "$t"; printf '\nROLLBACK;\n'; } | "${PSQL[@]}" || failed+=("$t")
 done
-echo "== tests/qr-voucher-concurrency.sh"
-bash tests/qr-voucher-concurrency.sh || failed+=(tests/qr-voucher-concurrency.sh)
+for t in tests/qr-voucher-concurrency.sh tests/stock-opname-division-lock.sh; do
+  echo "== $t"
+  bash "$t" || failed+=("$t")
+done
 if (( ${#failed[@]} )); then echo "Failed: ${failed[*]}" >&2; exit 1; fi
 echo "All database tests passed."

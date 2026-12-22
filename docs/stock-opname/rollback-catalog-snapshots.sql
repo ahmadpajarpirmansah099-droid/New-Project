@@ -1,7 +1,7 @@
 -- Apply only to a database with the catalog snapshot storage migration installed.
 BEGIN;
 SET LOCAL lock_timeout = '1s';
-SELECT pg_advisory_xact_lock(193722, 1);
+LOCK TABLE public.stock_opname_state IN EXCLUSIVE MODE;
 
 UPDATE public.stock_opname_state
 SET payload = private.so_expand_catalog_snapshots(payload)
