@@ -1,5 +1,5 @@
 -- A material base unit is locked once Stock Opname has an opening or posting.
--- Conversion edits and items without stock stay free. Rollback only.
+-- The item also cannot be removed. Conversion edits and items without stock stay free. Rollback only.
 -- Run against a database with the baseline schema plus the 2026-11-20 migrations.
 \set ON_ERROR_STOP on
 begin;
@@ -98,6 +98,45 @@ begin
  if p->'masterItems'->1->>'satuan_dasar'<>'UNIT' then
   raise exception 'Unstocked item base unit was blocked: %',p->'masterItems'->1;
  end if;
+end $$;
+
+do $$ declare stmt text;
+begin
+ insert into public.divisions(id,workspace_id,name,is_active) values
+  ('99999999-9999-9999-9999-999999999999','77777777-7777-7777-7777-777777777777','Kitchen',true);
+ insert into public.workspace_division_memberships(workspace_id,user_id,division_id) values
+  ('77777777-7777-7777-7777-777777777777','33333333-3333-3333-3333-333333333333','99999999-9999-9999-9999-999999999999');
+ execute 'set local role authenticated';
+
+ -- A stocked item cannot leave its division's master data: it could come back with another unit.
+ foreach stmt in array array[
+  $q$payload=jsonb_set(payload,'{masterItems}','[]')$q$,
+  $q$payload=payload-'masterItems'$q$,
+  $q$payload=jsonb_set(payload,'{masterItems,0,id}','"z"')$q$,
+  $q$payload=jsonb_set(payload,'{masterItems}',(payload->'masterItems')||jsonb_set(payload->'masterItems'->0,'{satuan_dasar}','"KG"'))$q$,
+  $q$division_id='99999999-9999-9999-9999-999999999999',module_key='master_data:99999999-9999-9999-9999-999999999999'$q$
+ ] loop
+  begin
+   execute 'update public.workspace_module_state set '||stmt||$q$ where division_id='88888888-8888-8888-8888-888888888888'$q$;
+   raise exception 'Regression: a stocked item left the master data: %',stmt;
+  exception when others then
+   if sqlerrm not like 'Satuan dasar%' then raise; end if;
+  end;
+ end loop;
+ begin
+  delete from public.workspace_module_state where division_id='88888888-8888-8888-8888-888888888888';
+  raise exception 'Regression: staff deleted the master data of a division';
+ exception when insufficient_privilege then null;
+ end;
+
+ -- An item with no Stock Opname reference can still be removed.
+ update public.workspace_module_state set payload=payload#-'{masterItems,1}'
+ where division_id='88888888-8888-8888-8888-888888888888';
+ if (select jsonb_array_length(payload->'masterItems') from public.workspace_module_state
+     where division_id='88888888-8888-8888-8888-888888888888')<>1 then
+  raise exception 'Unstocked item could not be removed';
+ end if;
+ execute 'reset role';
  raise notice 'Master item base-unit guard scenarios passed';
 end $$;
 
