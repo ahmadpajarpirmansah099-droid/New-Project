@@ -1,5 +1,5 @@
--- A material base unit is locked once Stock Opname has an opening or posting.
--- The item also cannot be removed. Conversion edits and items without stock stay free. Rollback only.
+-- A material base unit and a WIP yield unit are locked once Stock Opname has an opening or posting.
+-- The material or WIP also cannot be removed. Other edits and entries without stock stay free. Rollback only.
 -- Run against a database with the baseline schema plus the 2026-11-20 migrations.
 \set ON_ERROR_STOP on
 begin;
@@ -38,13 +38,15 @@ insert into public.workspace_module_state(workspace_id,division_id,module_key,pa
     'satuan_dasar','GR','konversi_satuan',jsonb_build_array(jsonb_build_object('unit','GR','factor',1)),
     'harga_per_satuan_dasar',10,'harga_beli_terakhir_per_satuan_dasar',10
    )),
-   'wips','[]'::jsonb,'menus','[]'::jsonb,'wipRecipeLines','[]'::jsonb,'menuRecipeLines','[]'::jsonb
+   'wips','[{"id":"x","nama_wip":"Sirup","status":"active","scope_id":"scope-a","satuan_hasil":"ML","hasil_per_batch":500}]'::jsonb,
+   'wipRecipeLines','[{"id":"l1","wip_id":"x","component_type":"material","item_id":"a","qty_input":1,"unit_input":"GR"}]'::jsonb,
+   'menus','[]'::jsonb,'menuRecipeLines','[]'::jsonb
   ),
   '33333333-3333-3333-3333-333333333333');
 
 select private.so_mutate('88888888-8888-8888-8888-888888888888',0,
  'bbbbbbb1-0000-0000-0000-000000000001','initial',
- jsonb_build_object('date','2026-10-01','counts',jsonb_build_object('m:a',jsonb_build_object('qty','100','unit','GR'))));
+ '{"date":"2026-10-01","counts":{"m:a":{"qty":"100","unit":"GR"},"w:x":{"qty":"500","unit":"ML"}}}');
 
 do $$ declare p jsonb;
 begin
@@ -120,7 +122,7 @@ begin
    execute 'update public.workspace_module_state set '||stmt||$q$ where division_id='88888888-8888-8888-8888-888888888888'$q$;
    raise exception 'Regression: a stocked item left the master data: %',stmt;
   exception when others then
-   if sqlerrm not like 'Satuan dasar%' then raise; end if;
+   if sqlerrm not like 'Satuan%sudah dipakai di Stock Opname%' then raise; end if;
   end;
  end loop;
  begin
@@ -137,7 +139,52 @@ begin
   raise exception 'Unstocked item could not be removed';
  end if;
  execute 'reset role';
- raise notice 'Master item base-unit guard scenarios passed';
+end $$;
+
+-- WIPs follow the same rule. Sirup was counted in the opening, Saus only came from a production, Krim has no stock.
+update public.workspace_module_state set payload=payload||jsonb_build_object(
+ 'wips',(payload->'wips')||'[
+  {"id":"y","nama_wip":"Saus","status":"active","scope_id":"scope-a","satuan_hasil":"ML","hasil_per_batch":5},
+  {"id":"z","nama_wip":"Krim","status":"active","scope_id":"scope-a","satuan_hasil":"ML","hasil_per_batch":5}]'::jsonb,
+ 'wipRecipeLines',(payload->'wipRecipeLines')||'[{"id":"l2","wip_id":"y","component_type":"material","item_id":"a","qty_input":1,"unit_input":"GR"}]'::jsonb)
+where division_id='88888888-8888-8888-8888-888888888888';
+select private.so_mutate('88888888-8888-8888-8888-888888888888',1,
+ 'bbbbbbb1-0000-0000-0000-000000000002','save',
+ '{"type":"production","start":"2026-10-02","end":"2026-10-02","lines":[{"key":"w:y","qty":"1"}]}');
+
+do $$ declare stmt text; p jsonb;
+begin
+ execute 'set local role authenticated';
+ foreach stmt in array array[
+  $q$jsonb_set(payload,'{wips,0,satuan_hasil}','"L"')$q$,
+  $q$jsonb_set(payload,'{wips,1,satuan_hasil}','"L"')$q$,
+  $q$jsonb_set(payload,'{wips}','[]')$q$,
+  $q$payload-'wips'$q$,
+  $q$jsonb_set(payload,'{wips,0,id}','"q"')$q$
+ ] loop
+  begin
+   execute 'update public.workspace_module_state set payload='||stmt||$q$ where division_id='88888888-8888-8888-8888-888888888888'$q$;
+   raise exception 'Regression: a stocked WIP changed its unit or left the master data: %',stmt;
+  exception when others then
+   if sqlerrm not like 'Satuan hasil%sudah dipakai di Stock Opname%' then raise; end if;
+  end;
+ end loop;
+
+ -- Everything else about a stocked WIP stays editable (the app also writes units in capitals), and Krim is free.
+ update public.workspace_module_state set payload=jsonb_set(jsonb_set(payload,
+  '{wips,0}',(payload->'wips'->0)||'{"nama_wip":"Sirup Gula","hasil_per_batch":400,"satuan_hasil":"ml","status":"inactive"}'),
+  '{wips,2,satuan_hasil}','"GR"')
+ where division_id='88888888-8888-8888-8888-888888888888'
+ returning payload into p;
+ if p->'wips'->0->>'nama_wip'<>'Sirup Gula' or p->'wips'->2->>'satuan_hasil'<>'GR' then
+  raise exception 'WIP edit was not saved: %',p->'wips';
+ end if;
+ update public.workspace_module_state set payload=payload#-'{wips,2}'
+ where division_id='88888888-8888-8888-8888-888888888888'
+ returning payload into p;
+ if jsonb_array_length(p->'wips')<>2 then raise exception 'Unstocked WIP could not be removed'; end if;
+ execute 'reset role';
+ raise notice 'Master data unit guard scenarios passed';
 end $$;
 
 rollback;
