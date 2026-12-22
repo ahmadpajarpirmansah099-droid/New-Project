@@ -15,7 +15,7 @@
   // A request that got no answer (weak signal, offline) is not a missing permission: the session stays, so a
   // reload signs back in without the password. Database reads report it as "TypeError: <browser text>".
   const CONNECTION_MESSAGE = 'Koneksi ke server terputus. Periksa internet lalu muat ulang halaman.';
-  const isConnectionError = (error) => ['AuthRetryableFetchError', 'FunctionsFetchError'].includes(error?.name) ||
+  const isConnectionError = (error) => error?.name === 'AuthRetryableFetchError' ||
     /^TypeError: /.test(String(error?.message || ''));
 
   const developerOutletKey = (userId) => 'guestops_dev_outlet:' + userId;
@@ -383,29 +383,19 @@
     persistentLoginMessage = '';
     setLoading(true);
     setMessage('');
-    const { data: loginData, error: loginError } = await supabaseClient.functions.invoke('auth-login', {
-      body: { email, password }
-    });
-    if (loginError || !loginData?.access_token || !loginData?.refresh_token) {
-      setMessage(loginError?.context?.status === 429
+    // Straight to Auth, never through a function of ours: Supabase limits logins per caller address, and behind
+    // one function all staff share an address, so a stranger's wrong passwords would lock everyone out.
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) {
+      setMessage(error.status === 429
         ? 'Terlalu banyak percobaan masuk. Tunggu beberapa menit lalu coba lagi.'
-        : isConnectionError(loginError) ? CONNECTION_MESSAGE
+        : isConnectionError(error) ? CONNECTION_MESSAGE
         : 'Email atau password tidak sesuai, atau akun belum dapat digunakan.');
       setLoading(false);
       isSubmitting = false;
       return;
     }
-    const { data: sessionData, error: sessionError } = await supabaseClient.auth.setSession({
-      access_token: loginData.access_token,
-      refresh_token: loginData.refresh_token
-    });
-    if (sessionError || !sessionData?.session) {
-      setMessage('Sesi gagal dibuat. Silakan coba masuk kembali.');
-      setLoading(false);
-      isSubmitting = false;
-      return;
-    }
-    await activateSession(sessionData.session);
+    await activateSession(data.session);
     isSubmitting = false;
   }
 
