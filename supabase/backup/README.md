@@ -6,7 +6,7 @@ Supabase paket gratis tidak punya backup. `backup.sh` jalan tiap hari jam 03:00 
 - Tidak ikut dump (cara mengembalikannya di bagian Pulihkan):
   - Dua kunci QR Voucher di Supabase Vault, `voucher_hmac_key` dan `voucher_enc_key`. Tanpa nilai yang sama, semua voucher yang sudah dicetak terbaca "tidak dikenal" dan kodenya tidak bisa dicetak ulang. Simpan salinannya sekali (kuncinya tidak pernah berganti) di password manager, jangan di repo, VPS, atau chat.
   - Gambar template voucher di Supabase Storage, bucket `voucher-templates`. Simpan file aslinya tiap kali upload template baru.
-  - Jadwal otomatis `pg_cron`: tutup waiting list jam 00:00 WIB dan bersih-bersih sesi User Monitoring.
+  - Jadwal otomatis `pg_cron`: tutup waiting list jam 00:00 WIB.
 - Lokasi di VPS: `~/barapp-backup/dumps/barapp-YYYY-MM-DD.dump`, log di `~/barapp-backup/backup.log`.
 - Password database hanya ada di `~/.pgpass` di VPS (izin 600), tidak pernah di repo.
 - `supabase-ca.crt` adalah sertifikat publik Supabase (bukan rahasia). `backup.sh` menolak server yang tidak cocok dengan sertifikat ini.
@@ -43,7 +43,7 @@ pg_restore --no-owner -n public -n private -d "$CONN" barapp-YYYY-MM-DD.dump
 pg_restore --no-owner --data-only -n auth -t users -t identities -d "$CONN" barapp-YYYY-MM-DD.dump
 ```
 
-Lalu ganti URL dan key Supabase di frontend dan deploy ulang edge function `auth-login`. Sebelum app dipakai lagi, buat ulang yang tidak ikut dump:
+Lalu ganti URL dan key Supabase di frontend. Sebelum app dipakai lagi, buat ulang yang tidak ikut dump:
 
 1. **Kunci voucher**, dengan nilai dari password manager. Paling aman lewat halaman Vault di dashboard (nama secret persis seperti di bawah). Kalau lewat SQL Editor, hapus query-nya setelah dijalankan, karena SQL Editor menyimpan query.
    ```sql
@@ -51,10 +51,7 @@ Lalu ganti URL dan key Supabase di frontend dan deploy ulang edge function `auth
    select vault.create_secret('<nilai voucher_enc_key>', 'voucher_enc_key', 'QR Voucher: encryption key for reprinting');
    ```
 2. **Bucket template**: jalankan `../migrations/20261208100100_qr_voucher_template_bucket.sql`. Supaya batch lama bisa dicetak ulang, upload file asli tiap template ke path yang sama dengan kolom `image_path` di tabel `voucher_template_versions`. Kalau filenya tidak ada, upload ulang lewat halaman QR Voucher sebagai template baru.
-3. **Jadwal otomatis**: aktifkan extension `pg_cron` (Database → Extensions), lalu jalankan blok `select cron.schedule(...)` dari:
-   - `../migrations/20261109030000_auto_close_unresolved_guest_waitlist_v1.sql` (tutup waiting list)
-   - `../migrations/20261106135100_user_monitoring_sessions_and_activity_v1.sql` (hapus data monitoring lama)
-   - `../migrations/20261106141500_user_monitoring_offline_timestamp_v1.sql` (tandai sesi offline)
+3. **Jadwal otomatis**: aktifkan extension `pg_cron` (Database → Extensions), lalu jalankan blok `select cron.schedule(...)` dari `../migrations/20261109030000_auto_close_unresolved_guest_waitlist_v1.sql` (tutup waiting list).
 
 ## Pasang ulang di VPS baru
 

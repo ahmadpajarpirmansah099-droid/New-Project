@@ -10,7 +10,7 @@ Aplikasi operasional berbasis web untuk kedatangan tamu, antrean, reservasi, mas
 
 ## Teknologi
 
-HTML, CSS, JavaScript tanpa build; Supabase untuk autentikasi dan data, Edge Functions untuk proses server, serta GitHub Pages dan Actions untuk frontend.
+HTML, CSS, JavaScript tanpa build; Supabase untuk autentikasi dan data, serta GitHub Pages dan Actions untuk frontend.
 
 ## Menjalankan secara lokal
 
