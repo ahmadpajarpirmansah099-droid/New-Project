@@ -111,7 +111,7 @@
   return labels[name]?labels[name]+' '+detail:detail;
  }
  function confirmDiscard(){
-  return !form?.touched||confirmStock('Isian yang belum disimpan akan hilang.','Buang isian?','Buang Isian');
+  return !form?.touched||confirmStock('Isian yang belum disimpan akan hilang.','Buang isian?','Buang Isian',undefined,true);
  }
  function reset(){root.StockDashboardUI?.reset();activeConfirm?.(false);viewGeneration++;form=null;notice='';targetRows=[];receiptQuery='';expenseQuery='';busy=false;historyKind='close';historyLimit=1;selectedMonth=null;service.reset();}
  async function initialize(client,context){activeConfirm?.(false);viewGeneration++;form=null;notice='';targetRows=[];receiptQuery='';expenseQuery='';busy=false;historyKind='close';historyLimit=1;selectedMonth=null;await service.initialize(client,context);navigation();}
@@ -124,16 +124,23 @@
   render();
  }
  function navigation(){const n=document.querySelector('[data-page="stock-opname"]');if(n)n.style.display=service.available()?'':'none';}
- function button(label,action,extra='',primary=false){return '<button type="button" data-so-action="'+action+'" '+extra+' class="'+(primary?'so-primary':'')+'" '+(busy?'disabled':'')+'>'+e(label)+'</button>';}
+ function button(label,action,extra='',primary=false,iconName=''){return '<button type="button" data-so-action="'+action+'" '+extra+' class="'+(primary?'so-primary':'')+'" '+(busy?'disabled':'')+'>'+(iconName?icon(iconName):'')+e(label)+'</button>';}
+ // Lucide outlines (assets/icons/lucide-license.txt), shared by the shortcuts, form titles and history.
+ const icons={
+  initial:['package-open','<path d="M12 22v-9"/><path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z"/><path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13"/><path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z"/>'],
+  receipt:['package-plus','<path d="M12 22V12"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M21 10.535V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/>'],
+  expense:['package-minus','<path d="M12 22V12"/><path d="M16 17h6"/><path d="M21 13V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/>'],
+  production:['cooking-pot','<path d="M2 12h20"/><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="m4 8 16-4"/><path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/>'],
+  sales:['receipt-text','<path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>'],
+  close:['clipboard-check','<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>'],
+  refresh:['refresh-cw','<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'],
+  reopen:['rotate-ccw','<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'],
+  edit:['pencil','<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>'],
+  void:['circle-x','<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6m0-6 6 6"/>']
+ };
+ const icon=name=>'<svg data-lucide="'+icons[name][0]+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name][1]+'</svg>';
  function transactionButton(label,kind){
-  const icons={
-   receipt:'<svg class="so-transaction-icon" data-lucide="package-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V12"/><path d="M16 17h6"/><path d="M19 14v6"/><path d="M21 10.535V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></svg>',
-   expense:'<svg class="so-transaction-icon" data-lucide="package-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V12"/><path d="M16 17h6"/><path d="M21 13V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955"/><path d="M3.29 7 12 12l8.71-5"/><path d="m7.5 4.27 8.997 5.148"/></svg>',
-   production:'<svg class="so-transaction-icon" data-lucide="cooking-pot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20"/><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="m4 8 16-4"/><path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/></svg>',
-   sales:'<svg class="so-transaction-icon" data-lucide="receipt-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg>'
-  };
-  if(!icons[kind])throw new Error('Ikon fitur Stock Opname tidak dikenal: '+kind);
-  return '<button type="button" data-so-action="open" data-so-kind="'+kind+'" class="so-transaction-button" '+(busy?'disabled':'')+'>'+icons[kind]+'<span>'+e(label)+'</span></button>';
+  return '<button type="button" data-so-action="open" data-so-kind="'+kind+'" class="so-transaction-button" '+(form?.kind===kind?'aria-current="true" ':'')+(busy?'disabled':'')+'><span class="so-icon-tile">'+icon(kind)+'</span><span>'+e(label)+'</span></button>';
  }
  function correctionCounts(){
   const p=period(),counts={};
@@ -321,7 +328,7 @@
  }
  function countConversion(row){
   const value=form.counts[row.key]||{},factor=(row.units||[]).find(u=>u.unit===(value.unit||row.unit))?.factor;
-  if(row.error||value.qty==null||value.qty===''||!Number.isFinite(Number(value.qty))||Number(value.qty)<0||!(Number(factor)>0))return '—';
+  if(row.error||value.qty==null||value.qty===''||!Number.isFinite(Number(value.qty))||Number(value.qty)<0||!(Number(factor)>0))return '';
   return number(Number(value.qty)*Number(factor))+' '+row.unit;
  }
  function masterLinks(){return '<p class="so-notice">Lengkapi master atau resep yang belum tersedia agar input dapat digunakan.</p><div class="so-actions">'+button('Master Barang','master','data-so-page="master-items"')+button('Resep WIP','master','data-so-page="wips"')+button('Menu','master','data-so-page="menus"')+'</div>';}
@@ -331,56 +338,64 @@
   if(transactionPending(date))return '<p class="so-notice">Konfirmasi Stock Awal sebelum menyimpan transaksi pada tanggal ini.</p>';
   return '';
  }
+ // Only Moves saved before Move became a plain category carry a destination.
+ const isTransfer=()=>form.kind==='expense'&&form.category==='Move'&&!!form.target;
+ const formHead=title=>'<header class="so-form-head"><span class="so-icon-tile">'+icon(form.kind)+'</span><h2>'+e(title)+'</h2></header>';
+ const formFooter=(label,extra='')=>'<footer class="so-form-footer">'+editConflictHTML()+'<div class="so-actions">'+button('Tutup Form','cancel')+button(label,'submit',extra,true)+'</div></footer>';
+ function unitDropdown(r,current,label){
+  const options=(r.units||[]).map(u=>'<button type="button" data-so-action="unit-option" data-so-key="'+e(r.key)+'" data-so-value="'+e(u.unit)+'" aria-pressed="'+(u.unit===current)+'">'+e(u.unit)+'</button>').join('');
+  return '<details class="so-unit-dropdown" data-so-unit-key="'+e(r.key)+'"><summary aria-label="'+e(label+' '+r.name)+'"><span>'+e(current)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-unit-options">'+options+'</div></details>';
+ }
+ // Laptops open the unit in place; phones get the bottom sheet. CSS shows one of the two.
+ function unitControl(r,current){
+  return (r.error?'<button type="button" class="so-unit-disabled" disabled>'+e(current)+'</button>':unitDropdown(r,current,'Satuan'))+'<span class="so-unit-picker">'+pickerButton(current,'data-so-key="'+e(r.key)+'" data-so-title="Pilih satuan" aria-label="Satuan '+e(r.name)+'" '+(r.error?'disabled':''),(r.units||[]).map(u=>({value:u.unit,label:u.unit})))+'</span>';
+ }
  function formHTML(){
   if(!form)return '';
-  // Only Moves saved before Move became a plain category carry a destination.
-  const k=form.kind,rows=rowsForForm(),b=balances(),isCount=['initial','close'].includes(k),withUnit=!['sales','production'].includes(k),receipt=k==='receipt',expense=k==='expense',transfer=expense&&form.category==='Move'&&!!form.target;
+  const k=form.kind,rows=rowsForForm(),b=balances(),isCount=['initial','close'].includes(k),expense=k==='expense';
   const dateButton=(field,title)=>'<button type="button" class="so-picker-trigger" aria-haspopup="dialog" data-so-action="pick-date" data-so-field="'+field+'" data-so-title="'+title+'" '+(k==='initial'&&period()?.status==='opening_pending'?'disabled':'')+'><span>'+e(dateLabel(form[field]))+'</span><span class="so-picker-chevron" aria-hidden="true"></span></button>';
-  if(receipt)return receiptFormHTML(rows,dateButton);
+  if(k==='receipt')return receiptFormHTML(rows,dateButton);
   const dates=k==='close'?'':(k==='sales'?'<label class="flt flt--static"><span class="flt-label">Dari tanggal</span>'+dateButton('start','Pilih tanggal awal')+'</label>':'')+'<label class="flt flt--static"><span class="flt-label">'+(k==='sales'?'Sampai tanggal':'Tanggal')+'</span>'+dateButton('end','Pilih tanggal')+'</label>';
   let extra='';
-  if(k==='expense')extra='<label class="flt flt--static"><span class="flt-label">Kategori</span>'+pickerButton(form.category,'data-so-field="category" data-so-title="Pilih kategori" aria-label="Kategori barang keluar"',expenseCategories.map(x=>({value:x,label:x})))+'</label>'
-   +(transfer?'<label class="flt flt--static"><span class="flt-label">Tujuan</span>'+pickerButton((get().targets||[]).find(x=>x.id===form.target)?.name||'Pilih tujuan aktif','data-so-field="target" data-so-title="Pilih tujuan outlet/divisi"',(get().targets||[]).map(x=>({value:x.id,label:x.name})))+'</label>':'')
+  if(expense)extra='<label class="flt flt--static"><span class="flt-label">Kategori</span>'+pickerButton(form.category,'data-so-field="category" data-so-title="Pilih kategori" aria-label="Kategori barang keluar"',expenseCategories.map(x=>({value:x,label:x})))+'</label>'
+   +(isTransfer()?'<label class="flt flt--static"><span class="flt-label">Tujuan</span>'+pickerButton((get().targets||[]).find(x=>x.id===form.target)?.name||'Pilih tujuan aktif','data-so-field="target" data-so-title="Pilih tujuan outlet/divisi"',(get().targets||[]).map(x=>({value:x.id,label:x.name})))+'</label>':'')
    +'<label class="flt"><span class="flt-label">Keterangan (opsional)</span><input type="text" data-so-field="note" maxlength="200" aria-label="Keterangan barang keluar" value="'+e(form.note||'')+'" placeholder=" "></label>';
   const excelActions=['sales','close'].includes(k)?'<div class="so-actions">'+button('Unduh Template Kosong','excel-form')+'<label class="so-excel-import">Impor Excel<input type="file" accept=".xlsx" data-so-excel-import hidden></label></div>':'';
   const expenseSearch=expense?'<div class="so-receipt-search flt'+(expenseQuery.trim()?' has-results':'')+'"><span class="flt-label">Cari barang atau WIP</span><input id="soExpenseSearch" type="search" data-so-expense-search placeholder=" " aria-label="Cari nama barang atau WIP" autocomplete="off" value="'+e(expenseQuery)+'"><div class="so-receipt-search-results" data-so-expense-results role="group" aria-label="Hasil pencarian barang atau WIP">'+expenseSuggestions(expenseQuery)+'</div></div>':'';
-  const head='<tr><th>'+(isCount?'Barang':k==='sales'?'Menu':k==='production'?'WIP / hasil otomatis':'Barang / stok sistem')+'</th>'+(isCount?'<th class="so-desktop-only so-stock">Stok sistem</th>':'')+'<th class="so-quantity">'+(k==='production'?'Batch':k==='sales'?'Terjual':isCount?'Fisik':'Jumlah')+'</th>'+(withUnit?'<th class="so-unit">Satuan</th>':'')+(isCount?'<th class="so-desktop-only so-conversion">Konversi fisik</th>':'')+(receipt?'<th class="so-invoice">Total invoice</th>':'')+'</tr>';
-  const body=rows.map(r=>{
-   const v=form.counts[r.key]||{},units=r.units||[],disabled=!!r.error;
-   let meta=disabled?r.error:k==='sales'?'Total selama rentang pilihan':k==='production'?'Hasil: '+number(Number(v.qty||0)*Number(r.yield))+' '+r.unit+' · 1 batch = '+number(r.yield)+' '+r.unit:'Sistem: '+number(b[r.key])+' '+(r.unit||'');
-   let html='<tr'+(k==='sales'?' data-so-menu="'+e(r.name.toLocaleLowerCase('id-ID'))+'"':'')+'><td><strong>'+e(r.name)+'</strong><small data-so-output="'+e(r.key)+'" class="'+(disabled?'so-error':isCount?'so-system-mobile':'')+'">'+e(meta)+'</small>';
-   if(transfer)html+='<label><small>Barang tujuan</small>'+pickerButton(targetRows.find(t=>t.key===form.mapping[r.key])?.name||'Pilih padanan','data-so-map="'+e(r.key)+'" data-so-title="Pilih padanan barang"',[{value:'',label:'Pilih padanan'},...targetRows.filter(t=>!t.error&&t.unit===r.unit).map(t=>({value:t.key,label:t.name}))])+'</label>';
-   html+='</td>'+(isCount?'<td class="so-desktop-only so-stock">'+(disabled?'—':number(b[r.key])+' '+e(r.unit))+'</td>':'')+'<td data-so-label="Jumlah"><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(r.key)+'" data-so-prop="qty" aria-label="'+e(labels[k]+' '+r.name)+'" value="'+e(v.qty??'')+'" '+(disabled?'disabled':'')+'></td>';
-   if(withUnit){
-    const current=v.unit||r.unit;
-    const options=units.map(u=>'<button type="button" data-so-action="unit-option" data-so-key="'+e(r.key)+'" data-so-value="'+e(u.unit)+'" aria-pressed="'+(u.unit===current)+'">'+e(u.unit)+'</button>').join('');
-    const desktop=disabled?'<button type="button" class="so-unit-disabled" disabled>'+e(current)+'</button>':'<details class="so-unit-dropdown" data-so-unit-key="'+e(r.key)+'"><summary aria-label="Satuan '+e(r.name)+'"><span>'+e(current)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-unit-options">'+options+'</div></details>';
-    const remove=expense?button('Hapus','expense-remove','data-so-item-key="'+e(r.key)+'" aria-label="Hapus '+e(r.name)+' dari transaksi"'):'';
-    html+='<td data-so-label="Satuan">'+remove+desktop+'<span class="so-unit-picker">'+pickerButton(current,'data-so-key="'+e(r.key)+'" data-so-title="Pilih satuan" aria-label="Satuan '+e(r.name)+'" '+(disabled?'disabled':''),units.map(u=>({value:u.unit,label:u.unit})))+'</span>'+(k==='initial'?'<small class="so-system-mobile" data-so-mobile-conversion>'+e(countConversion(r))+'</small>':'')+'</td>';
-   }
-   if(isCount)html+='<td class="so-desktop-only so-conversion" data-so-conversion="'+e(r.key)+'">'+e(countConversion(r))+'</td>';
-   return html+'</tr>';
-  }).join('');
+  const menuSearch=k==='sales'&&rows.length?'<label class="flt"><span class="flt-label">Cari menu...</span><input type="search" data-so-sales-search placeholder=" " autocomplete="off"></label><p class="so-search-empty" data-so-sales-empty hidden>Tidak ada menu yang cocok.</p>':'';
   const toolbar=k==='close'?'':'<div class="so-toolbar">'+dates+extra+'</div>';
-  const ledger=k==='close'?'<p class="so-notice">Isi jumlah fisik pada kolom STOK FISIK di tabel bawah. Jika stoknya habis, isi <strong>0</strong>. <a class="so-count-link" href="#soCountTable">Ke tabel hitung fisik</a></p>':(rows.some(r=>r.error)?masterLinks():'')+(rows.length?'<table class="so-ledger'+(isCount?' so-count-ledger':'')+'" aria-label="'+e(labels[k])+'"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>':(expense?'':'<p class="so-notice">Data belum tersedia.</p>'))+(!rows.length&&(!expense||!catalog().some(r=>/^[mw]:/.test(r.key)))?masterLinks():'');
-  const menuSearch=k==='sales'&&rows.length?'<label>Cari menu<input type="search" data-so-sales-search placeholder="Ketik nama menu"></label><p data-so-sales-empty hidden>Tidak ada menu yang cocok.</p>':'';
-  return '<section class="so-panel so-form"><header class="so-form-head"><h2>'+e(labels[k])+'</h2></header>'+(expense?'<div data-so-expense-toolbar>'+toolbar+'</div>':toolbar)+(expense?expenseSearch:'')+excelActions+menuSearch+(expense?'<div data-so-expense-rows>'+ledger+'</div>':ledger)+(isCount?'':transactionDateNotice(form.end))+'<footer class="so-form-footer">'+editConflictHTML()+'<div class="so-actions">'+button('Tutup Form','cancel')+button(isCount?'Konfirmasi':'Simpan Transaksi','submit',k==='close'?'id="soCountConfirm"':'',true)+'</div></footer>'+historyHTML()+'</section>';
+  const ledger=()=>'<table class="so-ledger'+(isCount?' so-count-ledger':'')+'" aria-label="'+e(labels[k])+'"><thead><tr><th scope="col">'+(isCount?'Barang':k==='sales'?'Menu':'WIP / hasil otomatis')+'</th>'
+   +(isCount?'<th scope="col" class="so-desktop-only so-stock">Stok sistem</th>':'')+'<th scope="col" class="so-quantity">'+(k==='production'?'Batch':k==='sales'?'Total terjual':'Fisik')+'</th>'
+   +(isCount?'<th scope="col" class="so-unit">Satuan</th><th scope="col" class="so-desktop-only so-conversion">Konversi fisik</th>':'')+'</tr></thead><tbody>'+rows.map(r=>{
+    const v=form.counts[r.key]||{},disabled=!!r.error;
+    const meta=disabled?r.error:k==='production'?'Hasil: '+number(Number(v.qty||0)*Number(r.yield))+' '+r.unit+' · 1 batch = '+number(r.yield)+' '+r.unit:isCount?'Sistem: '+number(b[r.key])+' '+(r.unit||''):'';
+    return '<tr'+(k==='sales'?' data-so-menu="'+e(r.name.toLocaleLowerCase('id-ID'))+'"':'')+'><td><strong>'+e(r.name)+'</strong>'+(meta?'<small data-so-output="'+e(r.key)+'" class="'+(disabled?'so-error':isCount?'so-system-mobile':'')+'">'+e(meta)+'</small>':'')+'</td>'
+     +(isCount?'<td class="so-desktop-only so-stock">'+(disabled?'—':number(b[r.key])+' '+e(r.unit))+'</td>':'')
+     +'<td class="so-quantity"><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(r.key)+'" data-so-prop="qty" aria-label="'+e(labels[k]+' '+r.name)+'" value="'+e(v.qty??'')+'" '+(disabled?'disabled':'')+'></td>'
+     +(isCount?'<td class="so-unit">'+unitControl(r,v.unit||r.unit)+'<small class="so-system-mobile" data-so-mobile-conversion>'+e(countConversion(r))+'</small></td><td class="so-desktop-only so-conversion" data-so-conversion="'+e(r.key)+'">'+e(countConversion(r))+'</td>':'')+'</tr>';
+   }).join('')+'</tbody></table>';
+  const content=k==='close'?'<p class="so-notice">Isi jumlah fisik pada kolom STOK FISIK di tabel bawah. Jika stoknya habis, isi <strong>0</strong>. <a class="so-count-link" href="#soCountTable">Ke tabel hitung fisik</a></p>'+excelActions
+   :(rows.some(r=>r.error)?masterLinks():'')+(expense?rows.map(r=>lineItemHTML(r,b[r.key]||0)).join(''):rows.length?ledger():'<p class="so-notice">Data belum tersedia.</p>')+(!rows.length&&(!expense||!catalog().some(r=>/^[mw]:/.test(r.key)))?masterLinks():'');
+  const body=expense?'<div data-so-expense-toolbar>'+toolbar+'</div>'+expenseSearch+'<div data-so-expense-rows>'+content+'</div>':toolbar+(k==='sales'?excelActions:'')+menuSearch+content;
+  return '<section class="so-panel so-form">'+formHead(labels[k])+'<div class="so-form-body">'+body+(isCount?'':transactionDateNotice(form.end))+'</div>'+formFooter(isCount?'Konfirmasi':'Simpan Transaksi',k==='close'?'id="soCountConfirm"':'')+historyHTML()+'</section>';
  }
- function receiptItemHTML(selected){
-  const v=form.counts[selected.key]||{},units=selected.units||[];
-  const unitOptions=units.map(u=>'<button type="button" data-so-action="unit-option" data-so-key="'+e(selected.key)+'" data-so-value="'+e(u.unit)+'" aria-pressed="'+(u.unit===(v.unit||selected.unit))+'">'+e(u.unit)+'</button>').join('');
-  const unitControl='<div class="so-receipt-unit-control"><details class="so-unit-dropdown" data-so-unit-key="'+e(selected.key)+'"><summary aria-label="Satuan dasar '+e(selected.name)+'"><span>'+e(v.unit||selected.unit)+'</span><span class="so-picker-chevron" aria-hidden="true"></span></summary><div class="so-unit-options">'+unitOptions+'</div></details></div>';
-  const selectedHead='<div class="so-receipt-extra-head"><strong>'+e(selected.name)+'</strong>'+button('Hapus','receipt-remove','data-so-item-key="'+e(selected.key)+'" aria-label="Hapus '+e(selected.name)+'"')+'</div>';
-  const quantity='<label class="so-receipt-reference-field flt"><span class="flt-label">Jumlah</span><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(selected.key)+'" data-so-prop="qty" aria-label="Jumlah Barang Masuk '+e(selected.name)+'" value="'+e(v.qty??'')+'" placeholder=" " '+(selected.error?'disabled':'')+'></label>';
-  const unit='<div class="so-receipt-reference-field flt flt--static"><span class="flt-label">Satuan</span>'+unitControl+'</div>';
-  const invoice='<label class="so-receipt-reference-field so-receipt-invoice-field flt"><span class="flt-label">Total invoice (opsional)</span><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(selected.key)+'" data-so-prop="invoice_total" aria-label="Harga invoice total (opsional) '+e(selected.name)+'" value="'+e(v.invoice_total??'')+'" placeholder=" " '+(selected.error?'disabled':'')+'></label>';
-  return '<article class="so-receipt-extra-item">'+selectedHead+'<div class="so-receipt-details-grid"><div class="so-receipt-quantity-unit-grid">'+quantity+unit+'</div>'+invoice+'</div></article>';
+ // One picked item, shared by Barang Masuk and Barang Keluar. Only Barang Keluar passes the system stock.
+ // Hapus skips button(): a new item is drawn while busy, which would leave it disabled. action() ignores clicks while busy.
+ function lineItemHTML(r,system){
+  const receipt=form.kind==='receipt',v=form.counts[r.key]||{},current=v.unit||r.unit;
+  const meta=r.error||(system===undefined?'':'Sistem: '+number(system)+' '+(r.unit||''));
+  const field=(label,prop,aria,extra='')=>'<label class="so-receipt-reference-field'+extra+' flt"><span class="flt-label">'+label+'</span><input type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(r.key)+'" data-so-prop="'+prop+'" aria-label="'+e(aria+' '+r.name)+'" value="'+e(v[prop]??'')+'" placeholder=" " '+(r.error?'disabled':'')+'></label>';
+  const picked=(label,control)=>'<div class="so-receipt-reference-field flt flt--static"><span class="flt-label">'+label+'</span>'+control+'</div>';
+  const target=isTransfer()?picked('Barang tujuan',pickerButton(targetRows.find(t=>t.key===form.mapping[r.key])?.name||'Pilih padanan','data-so-map="'+e(r.key)+'" data-so-title="Pilih padanan barang"',[{value:'',label:'Pilih padanan'},...targetRows.filter(t=>!t.error&&t.unit===r.unit).map(t=>({value:t.key,label:t.name}))])):'';
+  return '<article class="so-receipt-extra-item"><div class="so-receipt-extra-head"><div><strong>'+e(r.name)+'</strong>'+(meta?'<small'+(r.error?' class="so-error"':'')+'>'+e(meta)+'</small>':'')+'</div>'
+   +'<button type="button" data-so-action="'+(receipt?'receipt-remove':'expense-remove')+'" data-so-item-key="'+e(r.key)+'" aria-label="Hapus '+e(r.name)+' dari transaksi">Hapus</button></div><div class="so-receipt-details-grid"><div class="so-receipt-quantity-unit-grid">'
+   +field('Jumlah','qty',receipt?'Jumlah Barang Masuk':labels.expense)+picked('Satuan',receipt?unitDropdown(r,current,'Satuan dasar'):unitControl(r,current))+'</div>'
+   +(receipt?field('Total invoice (opsional)','invoice_total','Harga invoice total (opsional)',' so-receipt-invoice-field'):target)+'</div></article>';
  }
  function receiptFormHTML(rows,dateButton){
   const receiptSearch='<div class="so-receipt-reference-field so-receipt-search'+(receiptQuery.trim()?' has-results':'')+'"><div class="so-receipt-search-input-wrap flt"><label class="flt-label" for="soReceiptSearch">Cari nama barang...</label><input id="soReceiptSearch" type="search" data-so-receipt-search placeholder=" " aria-label="Cari nama barang" autocomplete="off" aria-controls="soReceiptResults" value="'+e(receiptQuery)+'"></div><div class="so-receipt-search-results" id="soReceiptResults" data-so-receipt-results role="group" aria-label="Hasil pencarian barang">'+receiptSuggestions(receiptQuery)+'</div></div>';
   const date='<label class="so-receipt-reference-field flt flt--static"><span class="flt-label">Tanggal diterima</span>'+dateButton('end','Pilih tanggal diterima')+'</label>';
-  const icon='<span class="so-receipt-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.3 7.6 7.7 4.3 7.7-4.3M12 12v9"/><path d="M8.5 5 16 9.2v5.3"/></svg></span>';
-  return '<section class="so-panel so-form so-receipt-reference-form" data-so-receipt-form="true"><header class="so-form-head so-receipt-reference-head">'+icon+'<h2>Catat Barang Masuk</h2></header><div class="so-receipt-reference-fields"><div class="so-receipt-meta">'+date+receiptSearch+'</div>'+rows.map(receiptItemHTML).join('')+'</div>'+transactionDateNotice(form.end)+'<footer class="so-form-footer so-receipt-reference-footer">'+editConflictHTML()+'<div class="so-actions"><button type="button" data-so-action="cancel" class="so-receipt-cancel">Tutup Form</button>'+button('Simpan Barang Masuk','submit','',true)+'</div></footer>'+historyHTML()+'</section>';
+  return '<section class="so-panel so-form so-receipt-reference-form">'+formHead('Catat Barang Masuk')+'<div class="so-form-body"><div class="so-receipt-meta">'+date+receiptSearch+'</div>'+rows.map(r=>lineItemHTML(r)).join('')+transactionDateNotice(form.end)+'</div>'+formFooter('Simpan Barang Masuk')+historyHTML()+'</section>';
  }
  function updateExpenseParts(part){
   const current=page()?.querySelector?.('.so-form');
@@ -453,11 +468,6 @@
    : '';
   return `<div class="so-sales-menu-list">${rows.join('')}${fallback}</div>`;
  }
- function receiptActionIcon(action){
-  const pencil=action==='edit';
-  const paths=pencil?'<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>':'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6m0-6 6 6"/>';
-  return `<svg data-lucide="${pencil?'pencil':'circle-x'}" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
- }
  function historyDocumentActions(doc,p,inline=false,receiptItem){
   if(doc.void||(doc.type==='expense'&&doc.category==='Move'&&get().state.documents.some(entry=>entry.adjusts===doc.id)))return '';
   const id=`data-so-id="${e(doc.id)}"`;
@@ -467,8 +477,7 @@
   const link=(label,action)=>{
    const item=action==='void'?receiptItem:null;
    const key=item?` data-so-key="${e(item.key)}"`:'';
-   const icon=inline&&['edit','void'].includes(action);
-   return `<button type="button" class="so-history-link" data-so-action="${action}" ${id}${key}${busy?' disabled':''} aria-label="${e(label+' '+(item?.name||typeLabel))}">${icon?receiptActionIcon(action)+'<span class="so-history-action-label">'+e(label)+'</span>':e(label)}</button>`;
+   return `<button type="button" class="so-history-link" data-so-action="${action}" ${id}${key}${busy?' disabled':''} aria-label="${e(label+' '+(item?.name||typeLabel))}">${inline&&icons[action]?icon(action):''}<span>${e(label)}</span></button>`;
   };
   const editable=sameMonth&&['active','reopened'].includes(p?.status)&&!['move_in','adjustment_in','adjustment'].includes(doc.type);
   const actions=editable?link('Edit','edit')+link('Batalkan','void'):'';
@@ -480,15 +489,15 @@
   const name=e(labels[doc.type]||doc.type)+(doc.category&&['expense','adjustment'].includes(doc.type)?' · '+e(doc.category):'');
   const voidTag=doc.void?'<span class="so-history-tag is-void">Dibatalkan</span>':'';
   const detail=doc.type==='sales'?salesHistoryRows(doc):quantityLines(doc.postings||[]);
-  const editActions=historyDocumentActions(doc,p,true);
-  const actions=(editActions?'<div class="so-history-actions so-history-compact-actions">'+editActions+'</div>':'')+(doc.type==='sales'&&!doc.void?'<div class="so-history-actions">'+button('Ekspor Excel','excel-sales','data-so-id="'+e(doc.id)+'"')+'</div>':'');
+  const buttons=historyDocumentActions(doc,p,true)+(doc.type==='sales'&&!doc.void?button('Ekspor Excel','excel-sales','data-so-id="'+e(doc.id)+'"'):'');
+  const actions=buttons?'<div class="so-history-actions">'+buttons+'</div>':'';
   if(original)return `<li class="so-history-compact">
    <div class="so-history-entry"><div><strong>${name}</strong></div>${voidTag}</div>
    <details><summary>Rincian transaksi</summary>${detail}</details>${actions}
   </li>`;
   const range=doc.end!==doc.start?e(dateLabel(doc.start))+' – '+e(dateLabel(doc.end)):'';
   return `<li class="so-history-compact"><details class="so-history-compact-details">
-   <summary><span class="so-history-compact-name">${name}</span><span class="so-history-compact-meta">${range}${voidTag}</span><span class="so-history-compact-cue">Rincian</span></summary>
+   <summary><span class="so-history-compact-name">${name}</span><span class="so-history-compact-meta">${range}${voidTag}</span></summary>
    ${detail}</details>${actions}
   </li>`;
  }
@@ -581,7 +590,7 @@
  }
  function closeHistoryEntry(entry){
   const total=entry.result.reduce((sum,row)=>sum+Number(row.variance_value||0),0);
-   return `<li><div class="so-history-entry"><div><strong>Opname ${e(dateLabel(entry.end))}</strong><small>${number(entry.result.length)} barang dihitung${entry.counted_at&&entry.counted_at!==entry.end?' · Dihitung '+e(dateLabel(entry.counted_at))+'; hasil tabel disesuaikan ke akhir bulan.':''}</small></div><span class="so-history-tag">${entry.status==='reopened'?'Sedang dikoreksi':'Selesai'}</span></div>
+   return `<li><div class="so-history-entry"><div><strong>Opname ${e(dateLabel(entry.end))}</strong><small>${number(entry.result.length)} barang dihitung${entry.counted_at&&entry.counted_at!==entry.end?' · Dihitung '+e(dateLabel(entry.counted_at))+'; hasil tabel disesuaikan ke akhir bulan.':''}</small></div>${entry.status==='reopened'?'<span class="so-history-tag is-open">Sedang dikoreksi</span>':'<span class="so-history-tag">Selesai</span>'}</div>
    <div class="so-history-actions">${button('Ekspor Excel','excel-close','data-so-id="'+e(entry.id)+'"')}</div><details><summary>Lihat hasil dan selisih</summary><div class="so-result">
     ${entry.result.map(resultItem).join('')}<div class="so-result-total"><span>Total selisih rupiah</span><strong>${money(total)}</strong></div>
    </div></details>
@@ -638,7 +647,7 @@
   const scope=[context?.workspaceName,context?.activeDivisionName].filter(Boolean).join(' · ');
   const header=`<header class="so-head">
    <div><h1>Stock Opname</h1>${scope?`<p>${e(scope)}</p>`:''}</div>
-   <div class="so-actions">${button('Muat Ulang','refresh')}</div>
+   <div class="so-actions">${button('Muat Ulang','refresh','',false,'refresh')}</div>
   </header>`;
   if(service.needsRefresh()){
    page().innerHTML=header+`<p class="so-notice" role="status">${e(notice)}${busy?' Memuat data stok terbaru…':''}</p>`;
@@ -650,7 +659,7 @@
   const hasNext=!!p&&ps.some(x=>monthOf(x)>monthOf(p));
   const pendingCorrection=previousCorrection(p);
   let controls='';
-  const reopenButton=target=>target?button('Buka Kembali Opname '+monthLabel(target),'reopen'):'';
+  const reopenButton=target=>target?button('Buka Kembali Opname '+monthLabel(target),'reopen','',false,'reopen'):'';
   if(!p)controls=button('Isi Stock Awal','open','data-so-kind="initial"',true);
   else if(p.status==='opening_pending')controls=button('Isi Ulang Stock Awal','open','data-so-kind="initial"',true);
   else if(p.status==='closed')controls=(hasNext?'':button('Jadikan Stock Awal Berikutnya','activate','',true))+reopenButton(p);
@@ -681,11 +690,6 @@ ${transactionActions}
   ${formHTML()}
   ${itemTableHTML()}`;
  }
- function latestPeriodLabel(){
-  const p=period();
-  if(!p?.start)return 'Periode Stock Opname belum dimulai';
-  return 'Periode · '+monthLabel(p);
- }
  function itemTableHTML(){
   const p=period();
   // The closed result is already adjusted to the end of the selected month.
@@ -714,20 +718,20 @@ ${transactionActions}
     if(label==='STOK FISIK'&&form?.kind==='close'){
      const physical=form.counts?.[row.key]?.qty??'';
      const unit=e(form.counts?.[row.key]?.unit||row.unit||'');
-     return '<td data-label="'+e(label)+'"><label><input class="so-physical-input" type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(row.key)+'" data-so-prop="qty" aria-label="Stok fisik '+e(row.name||'')+' ('+unit+')" value="'+e(physical)+'" placeholder="Isi" /><small>'+unit+'</small></label></td>';
+     return '<td data-label="'+e(label)+'"><label style="--so-unit:'+unit.length+'ch"><input class="so-physical-input" type="number" inputmode="decimal" min="0" step="any" data-so-key="'+e(row.key)+'" data-so-prop="qty" aria-label="Stok fisik '+e(row.name||'')+' ('+unit+')" value="'+e(physical)+'" placeholder="Isi" /><small>'+unit+'</small></label></td>';
     }
      if(label==='STOK FISIK'){
       const result=results.get(row.key);
       if(result?.physical!=null)return '<td data-label="STOK FISIK"><span>'+number(result.physical)+' '+e(result.unit||row.unit||'')+'</span></td>';
      }
-    return '<td data-label="'+e(label)+'">'+(value!==null?'<span'+(negative?' class="so-table-negative"':'')+'>'+number(value)+' '+e(row.unit||'')+'</span>':'<span class="so-table-placeholder">—</span>')+'</td>';
+    return '<td '+(value===0?'class="is-zero" ':'')+'data-label="'+e(label)+'">'+(value!==null?'<span'+(negative?' class="so-table-negative"':'')+'>'+number(value)+' '+e(row.unit||'')+'</span>':'<span class="so-table-placeholder">—</span>')+'</td>';
    }).join('')+'</tr>';
   }).join('');
   let body=renderRows(materials);
   if(wips.length)body+='<tr class="so-table-group"><th scope="rowgroup" colspan="7"><span class="so-table-header-pill">WIP</span></th></tr>'+renderRows(wips);
   if(!materials.length&&!wips.length)body='<tr><td class="so-table-empty" colspan="7">Belum ada Master Barang atau WIP aktif di divisi ini.</td></tr>';
-  const search=counting&&(materials.length||wips.length)?'<label class="flt so-count-search"><span class="flt-label">Cari barang...</span><input type="search" data-so-count-search placeholder=" " autocomplete="off"></label><p class="so-count-empty" data-so-count-empty hidden>Tidak ada barang yang cocok.</p>':'';
-  return '<section class="so-layout-table" '+(counting?'id="soCountTable" tabindex="-1" ':'')+'aria-label="Tabel Stock Opname"><div class="so-table-period-label">'+e(latestPeriodLabel())+'</div>'+search+'<p class="so-scroll-hint">Geser tabel untuk melihat kolom lain.</p><div class="so-layout-table-scroll" tabindex="0" role="region" aria-label="Kolom stok per barang"><table class="so-layout-ledger"><thead><tr><th scope="col"><span class="so-table-header-pill">NAMA ITEM</span></th>'+columns.map(label=>'<th scope="col"><span class="so-table-header-pill">'+e(label)+'</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(counting?'<a class="so-count-link" href="#soCountConfirm">Kembali ke tombol Konfirmasi</a>':'')+'</section>';
+  const search=counting&&(materials.length||wips.length)?'<label class="flt so-count-search"><span class="flt-label">Cari barang...</span><input type="search" data-so-count-search placeholder=" " autocomplete="off"></label><p class="so-search-empty" data-so-count-empty hidden>Tidak ada barang yang cocok.</p>':'';
+  return '<section class="so-layout-table" '+(counting?'id="soCountTable" tabindex="-1" ':'')+'aria-label="Tabel Stock Opname"><h2>'+e(p?.start?'Stok '+monthLabel(p):'Stok barang')+'</h2>'+search+'<p class="so-scroll-hint">Geser tabel untuk melihat kolom lain.</p><div class="so-layout-table-scroll" tabindex="0" role="region" aria-label="Kolom stok per barang"><table class="so-layout-ledger"><thead><tr><th scope="col"><span class="so-table-header-pill">NAMA ITEM</span></th>'+columns.map(label=>'<th scope="col"><span class="so-table-header-pill">'+e(label)+'</span></th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+(counting?'<a class="so-count-link" href="#soCountConfirm">Kembali ke tombol Konfirmasi</a>':'')+'</section>';
  }
  const hasReceiptInvoice=line=>String(line.invoice_total??'')!=='';
  function receiptMayReprice(input){
@@ -763,7 +767,7 @@ ${transactionActions}
     throw Error('Transaksi sudah berubah. Muat ulang sebelum membatalkan barang.');
    const input=partial?{id:doc.id,type:'receipt',start:doc.start,end:doc.end,edit_version:version,lines}:{id:doc.id};
    return service.write(partial?'save':'void',input,crypto.randomUUID());
-  })||token!==viewGeneration)return;
+  },true)||token!==viewGeneration)return;
   notify(name+' dibatalkan dari transaksi '+documentRef(doc)+'.');
   if(original.some(line=>line.key===key&&hasReceiptInvoice(line)))
    await refreshReceiptMaster(token,name+' berhasil dibatalkan');
@@ -908,7 +912,7 @@ ${transactionActions}
       form.touched=true;receiptQuery='';
       const meta=page()?.querySelector('.so-receipt-meta'),search=meta?.querySelector('.so-receipt-search');
       if(search){
-       meta.insertAdjacentHTML('afterend','<div class="so-receipt-reveal"><div>'+receiptItemHTML(row)+'</div></div>');
+       meta.insertAdjacentHTML('afterend','<div class="so-receipt-reveal"><div>'+lineItemHTML(row)+'</div></div>');
        const reveal=meta.nextElementSibling;
        const searchInput=search.querySelector('[data-so-receipt-search]'),restoreFocus=document.activeElement===el;
        searchInput.value='';
@@ -951,7 +955,7 @@ ${transactionActions}
    }
    if(name==='reset-opening'){
     const message='Angka Stock Awal lama akan dikosongkan. Semua transaksi dan stok fisik opname terakhir tetap tersimpan; hasil selisih harus dihitung ulang setelah Stock Awal baru diisi.';
-    if(await confirmStock(message+(form?.touched?' Isian form yang belum disimpan akan hilang.':''),'Isi ulang Stock Awal?','Kosongkan Stock Awal',()=>service.resetOpening('reset',{},crypto.randomUUID()))){
+    if(await confirmStock(message+(form?.touched?' Isian form yang belum disimpan akan hilang.':''),'Isi ulang Stock Awal?','Kosongkan Stock Awal',()=>service.resetOpening('reset',{},crypto.randomUUID()),true)){
      form=null;notify('Stock Awal dikosongkan. Isi ulang seluruh barang, termasuk angka 0.');
     }
     return;
@@ -970,7 +974,7 @@ ${transactionActions}
     if(doc.type==='receipt'){await cancelReceiptItem(doc,el.dataset.soKey,token);return;}
     const summary=(doc.postings||[]).map(r=>(r.name||r.key)+': '+number(r.qty)+' '+(r.unit||'')).join('\n');
     if(await confirmStock('Batalkan seluruh transaksi '+documentRef(doc)+' pada '+dateLabel(doc.start)+'? Semua barang dalam transaksi ini akan dihitung kembali.\n'+summary,'Batalkan transaksi?','Batalkan transaksi',
-     ()=>service.write('void',{id:doc.id},crypto.randomUUID())))notify('Transaksi '+documentRef(doc)+' dibatalkan.');
+     ()=>service.write('void',{id:doc.id},crypto.randomUUID()),true))notify('Transaksi '+documentRef(doc)+' dibatalkan.');
     return;
    }
    if(['activate','reactivate','reopen'].includes(name)){

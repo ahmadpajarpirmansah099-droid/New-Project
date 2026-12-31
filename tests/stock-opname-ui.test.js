@@ -209,19 +209,13 @@ test('active Stock Opname dashboard places period and transaction cards in one r
   assert.doesNotMatch(row, /Transaksi Stok|Pilih transaksi yang ingin dicatat\./);
 });
 
-test('Stock Opname period card gives secondary status, clear month controls, and soft action hover', () => {
+test('Stock Opname period card shows the status as a chip under the month and shares one button style', () => {
   const css = contentsOfStockOpnameStyles();
-  assert.match(css, /#page-stock-opname \.so-period-copy \.so-period-status\s*\{[^}]*font:\s*500 13px\/1\.35/);
-  assert.match(css, /#page-stock-opname \.so-period-copy \.so-month-name\s*\{[^}]*font:\s*700 20px/);
-  assert.match(css, /#page-stock-opname \.so-overview \.so-month-nav > button\s*\{[^}]*box-shadow:/);
-  assert.match(css, /#page-stock-opname \.so-overview \.so-actions > button\s*\{[^}]*box-shadow:/);
-  assert.match(css, /#page-stock-opname \.so-overview \.so-actions > button:hover:not\(:disabled\)\s*\{[^}]*transform:\s*translateY\(-2px\) scale\(1\.01\)/);
-  assert.match(css, /#page-stock-opname \.so-period-copy \.so-month-nav\s*\{[^}]*grid-template-columns:\s*42px minmax\(0, 1fr\) 42px/);
-  assert.match(css, /#page-stock-opname \.so-period-copy \.so-month-name\s*\{[^}]*text-align:\s*center/);
-  assert.match(css, /#page-stock-opname \.so-overview,\s*#page-stock-opname \.so-overview:is\([^)]*\)\s*\{[^}]*border-inline-start:\s*1px solid var\(--so-line\)/);
-  assert.match(css, /#page-stock-opname \.so-overview \.so-month-nav > button\s*\{[^}]*color:\s*var\(--so-ink\)[^}]*border:\s*1px solid #d5d8e0[^}]*box-shadow:\s*0 4px 12px[^}]*font:\s*800 24px\/1/);
-  assert.match(css, /#page-stock-opname \.so-transaction-actions \.so-actions > button:hover:not\(:disabled\)\s*\{[^}]*transform:\s*translateY\(-2px\) scale\(1\.01\)[^}]*box-shadow:\s*0 8px 17px/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?so-transaction-actions \.so-actions > button \{ transition: none/);
+  assert.match(css, /\.so-month-name\s*\{[^}]*grid-area:\s*1 \/ 1;[^}]*font:\s*800 20px/);
+  assert.match(css, /\.so-period-status\s*\{[^}]*grid-area:\s*2 \/ 1;[^}]*font:\s*700 12px/);
+  assert.match(css, /:where\(#page-stock-opname, \.so-confirm-dialog, \.so-picker-dialog\) button,[^{]*\{[^}]*min-height:\s*44px;[^}]*box-shadow:\s*var\(--ui-shadow-control\)/);
+  assert.match(css, /\.so-primary, \.so-confirm-actions \[data-so-accept\]\s*\{[^}]*background:\s*var\(--ui-ink\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?#page-stock-opname, #page-stock-opname \*\s*\{\s*transition: none/);
 });
 
 test('new transaction forms start on the current Jakarta date', async () => {
@@ -604,36 +598,30 @@ test('history shows an empty today state and reveals previous dates only after c
 test('history is inline in the main form card without separate date cards', async () => {
   const source = contentsOfStockOpnameUi();
   const css = contentsOfStockOpnameStyles();
-  const historyStart = css.indexOf('.so-history-head {');
-  const historyEnd = css.indexOf('\n.so-result {', historyStart);
+  const historyStart = css.indexOf('/* History: one box per date');
+  const historyEnd = css.indexOf('/* Count results. */', historyStart);
   assert.ok(historyStart >= 0 && historyEnd > historyStart);
   const historyBlock = css.slice(historyStart, historyEnd);
   assert.doesNotMatch(historyBlock, /!important/);
   assert.match(historyBlock, /\.so-history-panel\s*\{[^}]*border-top:\s*1px solid var\(--ui-line\)/s);
-  assert.match(historyBlock, /\.so-history-date\s*\{[^}]*background:\s*transparent;/s);
-  assert.match(historyBlock, /\.so-history-date\s*\{[^}]*box-shadow:\s*none;/s);
-  assert.match(historyBlock, /\.so-history-date\s*\{[^}]*border:\s*0;/s);
-  assert.match(historyBlock, /\.so-history-date:has\(> details\[open\]\)/);
+  assert.match(historyBlock, /\.so-history-date, \.so-empty\s*\{[^}]*border:\s*1px solid var\(--ui-line\)/);
+  assert.doesNotMatch(historyBlock, /box-shadow:\s*var\(/);
+  assert.match(historyBlock, /\.so-history-date > details\[open\] > summary\s*\{[^}]*background:\s*var\(--ui-lime-soft\)/);
   assert.match(source, /<section class="so-history-panel" id="soHistory">/);
   assert.doesNotMatch(source, /<section class="so-panel so-history-panel"/);
   assert.match(source, /historyHTML\(\).*<\/section>/);
   assert.doesNotMatch(source, /\$\{form\?historyHTML\(\):''\}/);
   assert.match(historyBlock, /\.so-history-category-chip/);
   assert.doesNotMatch(historyBlock, /\.so-history-transaction/);
-  assert.match(historyBlock, /#page-stock-opname \.so-history-actions \.so-history-link\s*\{[^}]*background:\s*transparent;/s);
-  assert.match(historyBlock, /#page-stock-opname \.so-history-actions \.so-history-link\s*\{[^}]*border:\s*0;/s);
-  assert.match(historyBlock, /#page-stock-opname \.so-history-link::after/);
-  assert.match(historyBlock, /#page-stock-opname \.so-history-link:hover::after/);
+  assert.match(css, /:is\(\.so-history-link,[^{]*\{\s*border-color:\s*transparent;\s*background:\s*none;\s*box-shadow:\s*none;/);
   assert.match(source, /so-date-material-row--actions/);
   assert.doesNotMatch(source, /class="so-history-transactions"/);
   assert.doesNotMatch(source, /class="so-history-transaction"/);
   assert.doesNotMatch(source, /Transaksi per bukti/);
   assert.match(source, /class="so-history-category-chip"/);
   assert.match(source, /Tampilkan tanggal sebelumnya/);
-  assert.match(historyBlock, /\.so-history-date > details > summary\s*\{[^}]*font: 700 14px\/1\.4/);
-  assert.match(historyBlock, /\.so-history \.so-date-material-row span\s*\{[^}]*font-size: 13px/);
-  assert.match(historyBlock, /\.so-history \.so-opening-lines > div\s*\{[^}]*font-size: 13px/);
-  assert.match(historyBlock, /\.so-history \.so-date-material-category h4\.so-history-category-chip\s*\{[^}]*font-size: 10px/);
+  assert.match(historyBlock, /\.so-date-material-row, \.so-opening-lines > div\s*\{[^}]*font-size: 13px/);
+  assert.match(historyBlock, /\.so-history-category-chip, \.so-history-tag\s*\{[^}]*font: 700 12px/);
 });
 
 test('history highlights expense outflows and consumed Sales ingredients in red', async () => {
@@ -1067,6 +1055,8 @@ test('selecting a receipt item expands only its card without replacing the form 
  assert.equal(parts.inserted[0].position,'afterend');
  assert.match(parts.inserted[0].html,/class="so-receipt-reveal"/);
  assert.match(parts.inserted[0].html,/<strong>Susu<\/strong>/);
+ assert.match(parts.inserted[0].html,/data-so-action="receipt-remove"/);
+ assert.doesNotMatch(parts.inserted[0].html,/data-so-action="receipt-remove"[^>]*disabled/);
  t.input({soKey:'m:a',soProp:'qty'},'3');
  t.input({soKey:'m:a',soProp:'invoice_total'},'25000');
  await t.click('receipt-add',{soItemKey:'m:b'});
@@ -1407,7 +1397,7 @@ test('reopening a closed month names both months and uses a red confirm button',
   const t = runtime();
   t.data.state.periods.unshift({ id: 'oct', start: '2026-10-01', status: 'closed', opening: {} });
   t.ui.render();
-  assert.match(t.page.innerHTML, /data-so-action="reopen"[^>]*>Buka Kembali Opname Oktober 2026<\/button>/);
+  assert.match(t.page.innerHTML, /data-so-action="reopen"[^>]*><svg[\s\S]*?<\/svg>Buka Kembali Opname Oktober 2026<\/button>/);
   await t.click('reopen');
   assert.ok(t.confirmations.includes('Opname Oktober 2026 akan dibuka lagi untuk dikoreksi. November 2026 ditahan sampai hasil koreksi dikonfirmasi.'));
   assert.equal(t.dialog().buttons['[data-so-accept]'].className, 'so-danger');
@@ -1533,8 +1523,9 @@ test('refresh keeps the selected date of the open Pengeluaran form', async () =>
 test('removing an expense item clears only its form values and Move mapping', async () => {
  const t=runtime(); await t.ui.open('expense');
  await t.click('expense-add',{soItemKey:'m:a'}); await t.click('expense-add',{soItemKey:'w:a'});
- const itemRow=t.page.innerHTML.match(/<tr><td><strong>Susu<\/strong>[\s\S]*?<\/tr>/)?.[0]||'';
- assert.match(itemRow,/<td data-so-label="Satuan"><button [^>]*data-so-action="expense-remove"[^>]*>Hapus<\/button><details class="so-unit-dropdown"/);
+ const item=t.page.innerHTML.split('<article class="so-receipt-extra-item">').find(part=>part.includes('<strong>Susu</strong>'))||'';
+ assert.match(item,/data-so-action="expense-remove" data-so-item-key="m:a"[^>]*>Hapus<\/button>/);
+ assert.match(item,/<details class="so-unit-dropdown"/);
  t.input({soKey:'m:a',soProp:'qty'},'5'); t.input({soKey:'w:a',soProp:'qty'},'3');
  t.input({soMap:'m:a'},'m:destination'); await t.click('expense-remove',{soItemKey:'m:a'});
  assert.equal(t.activeForm().counts['m:a'],undefined);
@@ -1595,7 +1586,7 @@ test('expense selection updates form sections without replacing page or form', a
  assert.equal(t.writes.length,0);
 });
 
-test('Stock Opname table uses lime header pills and inline physical counts during opname', async () => {
+test('Stock Opname table names every column and takes inline physical counts during opname', async () => {
   const t = runtime();
   await t.ui.open('close');
   t.ui.render();
@@ -1993,23 +1984,24 @@ test('history opens the recorded transaction after discarding an edit and hides 
 test('Stock Opname notices stay compact and do not render as large colored cards', () => {
   const css = contentsOfStockOpnameStyles();
   assert.match(css, /\.so-notice\s*\{[^}]*padding:\s*0;[^}]*background:\s*transparent;[^}]*border:\s*0;/);
-  assert.match(css, /\.so-warning\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;[^}]*color:/);
-  assert.match(css, /\.so-form-head p\s*\{[^}]*font-size:\s*12px;[^}]*line-height:\s*1\.45;/);
+  assert.match(css, /\.so-warning\s*\{[^}]*color:/);
+  assert.doesNotMatch(css, /\.so-warning\s*\{[^}]*(?:background|border):/);
 });
 
 test('Stock Opname feature forms do not show explanatory text beneath the title', async () => {
   const t=runtime();
   for (const kind of ['receipt','expense','production','sales','close']) {
     await t.ui.open(kind);
-    assert.match(t.page.innerHTML,kind==='receipt' ? /class="so-form-head so-receipt-reference-head"[\s\S]*?<h2>Catat Barang Masuk<\/h2>/ : /class="so-form-head"><h2>[^<]+<\/h2><\/header>/);
+    assert.match(t.page.innerHTML,/class="so-form-head"><span class="so-icon-tile"><svg[^>]*>(?:(?!<\/svg>).)*<\/svg><\/span><h2>[^<]+<\/h2><\/header>/);
     assert.doesNotMatch(t.page.innerHTML,/Catat barang yang digunakan atau dipindahkan|Isi jumlah batch|Pilih rentang tanggal|Catat bahan dan suplies yang diterima|Cocokkan stok sistem dengan fisik/);
   }
 });
 
 test('Stock Opname transaction icons are aligned and sized consistently', () => {
   const css = contentsOfStockOpnameStyles();
-  assert.match(css, /\.so-transaction-actions \.so-transaction-button\s*\{[^}]*align-items:\s*center;[^}]*gap:\s*9px;/);
-  assert.match(css, /\.so-transaction-actions \.so-transaction-icon\s*\{[^}]*width:\s*19px;[^}]*height:\s*19px;[^}]*flex:\s*0 0 19px;/);
+  assert.match(css, /\.so-transaction-button\s*\{[^}]*justify-content:\s*flex-start;[^}]*gap:\s*12px;/);
+  assert.match(css, /\.so-icon-tile\s*\{[^}]*flex:\s*0 0 auto;[^}]*width:\s*36px;[^}]*height:\s*36px;/);
+  assert.match(css, /\.so-icon-tile > svg\s*\{\s*width:\s*20px;\s*height:\s*20px;/);
 });
 
 
