@@ -27,9 +27,10 @@
   }
   function needsRefresh(){return acknowledgedRevision!=null;}
   async function read(){
+    const read_at=new Date().toISOString(); // before the request, so a Master Barang change saved meanwhile counts as newer
     const result=await rpc('stock_opname_read',{division:context.activeDivisionId});
     if(needsRefresh()&&!(result?.revision>=acknowledgedRevision))throw Error('Data Stock Opname terbaru belum tersedia.');
-    data={...data,...result};acknowledgedRevision=null;return data;
+    data={...data,...result,read_at};acknowledgedRevision=null;return data;
   }
   async function mutate(name,action,input,request){
     if(needsRefresh())throw Error('Muat ulang data Stock Opname sebelum melanjutkan.');

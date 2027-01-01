@@ -53,3 +53,8 @@ test('both write RPCs require a read at or after the acknowledged revision befor
 test('developer config does not load operational records',async()=>{
 const w=runtime(),s=w.StockOpnameService;await s.initialize(client('a',()=>{throw Error('unexpected operational read');}),{...ctx,role:'developer'});assert.equal(s.current().developer,true);assert.equal(s.current().state,undefined);
 });
+test('a read notes when it started, so a later Master Barang change is noticed',async()=>{
+const s=runtime().StockOpnameService,before=new Date().toISOString();let asked;
+await s.initialize(client('a',async()=>{asked=new Date().toISOString();return {data:{state:{periods:[],documents:[]},revision:0}};}),ctx);
+assert.ok(s.current().read_at>=before&&s.current().read_at<=asked,String(s.current().read_at));
+});

@@ -35,3 +35,13 @@ test('sales data accepts zero and rejects wrong file type',async()=>{
  assert.equal((await window.StockExcel.readFile(file(book),ctx))['s:1'].qty,'0');
  await assert.rejects(window.StockExcel.readFile({name:'sales.csv',size:1},ctx));
 });
+test('a file made before an item was deactivated still imports, unless its sales would be lost',async()=>{
+ const load=async(ctx,old)=>{
+  await window.StockExcel.exportFile({...ctx,rows:[{...ctx.rows[0],qty:2},old]});
+  return Object.keys(await window.StockExcel.readFile(file(book),ctx));
+ };
+ assert.deepEqual(await load(base,{key:'m:old',name:'Sirup Lama',unit:'ML',qty:5}),['m:1']);
+ const sales={...base,kind:'sales',rows:[{key:'s:1',name:'Teh'}]};
+ for(const qty of ['',0])assert.deepEqual(await load(sales,{key:'s:old',name:'Teh Lama',qty}),['s:1']);
+ await assert.rejects(load(sales,{key:'s:old',name:'Teh Lama',qty:4}),/Teh Lama/);
+});

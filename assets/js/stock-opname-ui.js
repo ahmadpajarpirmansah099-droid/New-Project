@@ -40,15 +40,19 @@
   return !['active','reopened'].includes(original?.status);
  }
  function balances(){const s=get()?.state||{},p=period(),ids=new Set([p?.id,...(p?.legacy_period_ids||[])].filter(Boolean));const b={...p?.opening};for(const d of s.documents||[])if(ids.has(d.period_id)&&!d.void)for(const l of d.postings||[])b[l.key]=(Number(b[l.key])||0)+Number(l.qty);return b;}
+ // A closed month keeps what it recorded, except deactivated items without a single number.
+ function recordedRows(p){
+  const active=new Set((get()?.catalog||[]).map(row=>row.key));
+  return (p?.result||[]).filter(row=>active.has(row.key)||[row.opening,row.system,row.physical,...Object.values(row.movements||{})].some(Number));
+ }
+ // The database sends active items only, so a deactivated one leaves every list at once. Two places still need it:
+ // the correction of a month that recorded it, and the transaction being edited, because submit() drops a line without a row.
  function catalog(){
-  const all=[...(get()?.catalog||[])],keys=new Set(all.map(row=>row.key));
-  const p=period(),ids=new Set([p?.id,...(p?.legacy_period_ids||[])].filter(Boolean));
-  const add=row=>{if(!keys.has(row.key)){keys.add(row.key);all.push(row);}};
-  for(const row of p?.opening_catalog||[])add(row);
-  for(const doc of get()?.state?.documents||[]){
-   if(ids.has(doc.period_id)&&!doc.void)for(const row of doc.postings||[])add(row);
-  }
-  return all;
+  const rows=new Map((get()?.catalog||[]).map(row=>[row.key,row])),p=period(),doc=form?.id&&findDocument(form.id);
+  const menus=(doc?.catalog_snapshot?.menus||[]).map(menu=>({key:'s:'+menu.id,name:menu.nama_menu}));
+  const own=[...(doc?.postings||[]),...menus].filter(row=>doc.lines?.some(line=>line.key===row.key));
+  for(const row of [...own,...(p?.status==='reopened'?recordedRows(p):[])])if(!rows.has(row.key))rows.set(row.key,row);
+  return [...rows.values()];
  }
  
  function tableMovementTotals(){
@@ -122,6 +126,8 @@
    if(monthChanged){notice='';historyKind='close';historyLimit=1;}
   }
   render();
+  // Master Barang, WIP or Menu changed after the last read, so the list is out of date.
+  if(root.MasterDataStore.load().updated_at>get()?.read_at)root.MasterDataStore.flush().then(()=>{action('refresh');render();});
  }
  function navigation(){const n=document.querySelector('[data-page="stock-opname"]');if(n)n.style.display=service.available()?'':'none';}
  function button(label,action,extra='',primary=false,iconName=''){return '<button type="button" data-so-action="'+action+'" '+extra+' class="'+(primary?'so-primary':'')+'" '+(busy?'disabled':'')+'>'+(iconName?icon(iconName):'')+e(label)+'</button>';}
@@ -589,10 +595,10 @@
    <dl>${fields.map(([label,value])=>`<dt>${label}</dt><dd>${value}</dd>`).join('')}</dl></details>`;
  }
  function closeHistoryEntry(entry){
-  const total=entry.result.reduce((sum,row)=>sum+Number(row.variance_value||0),0);
-   return `<li><div class="so-history-entry"><div><strong>Opname ${e(dateLabel(entry.end))}</strong><small>${number(entry.result.length)} barang dihitung${entry.counted_at&&entry.counted_at!==entry.end?' · Dihitung '+e(dateLabel(entry.counted_at))+'; hasil tabel disesuaikan ke akhir bulan.':''}</small></div>${entry.status==='reopened'?'<span class="so-history-tag is-open">Sedang dikoreksi</span>':'<span class="so-history-tag">Selesai</span>'}</div>
+  const rows=recordedRows(entry),total=rows.reduce((sum,row)=>sum+Number(row.variance_value||0),0);
+   return `<li><div class="so-history-entry"><div><strong>Opname ${e(dateLabel(entry.end))}</strong><small>${number(rows.length)} barang dihitung${entry.counted_at&&entry.counted_at!==entry.end?' · Dihitung '+e(dateLabel(entry.counted_at))+'; hasil tabel disesuaikan ke akhir bulan.':''}</small></div>${entry.status==='reopened'?'<span class="so-history-tag is-open">Sedang dikoreksi</span>':'<span class="so-history-tag">Selesai</span>'}</div>
    <div class="so-history-actions">${button('Ekspor Excel','excel-close','data-so-id="'+e(entry.id)+'"')}</div><details><summary>Lihat hasil dan selisih</summary><div class="so-result">
-    ${entry.result.map(resultItem).join('')}<div class="so-result-total"><span>Total selisih rupiah</span><strong>${money(total)}</strong></div>
+    ${rows.map(resultItem).join('')}<div class="so-result-total"><span>Total selisih rupiah</span><strong>${money(total)}</strong></div>
    </div></details>
   </li>`;
  }
@@ -693,7 +699,7 @@ ${transactionActions}
  function itemTableHTML(){
   const p=period();
   // The closed result is already adjusted to the end of the selected month.
-  const results=new Map((p?.status==='closed'?p.result||[]:[]).map(row=>[row.key,row]));
+  const results=new Map((p?.status==='closed'?recordedRows(p):[]).map(row=>[row.key,row]));
   const rowsByKey=new Map(catalog().map(row=>[row.key,row]));
   for(const [key,row] of results)if(!rowsByKey.has(key))rowsByKey.set(key,row);
   const all=[...rowsByKey.values()].filter(row=>/^[mw]:/.test(String(row.key||'')));
@@ -856,7 +862,7 @@ ${transactionActions}
   const state=get().state;
   if(kind==='close'){
    const p=state.periods.find(x=>x.id===id&&Array.isArray(x.result));if(!p)throw Error('Hasil opname tidak ditemukan.');
-   const rows=p.result.map(r=>({key:r.key,name:r.name,qty:Number(r.physical),unit:r.unit,system:r.system,variance:r.variance,price:r.price,variance_value:r.variance_value}));
+   const rows=recordedRows(p).map(r=>({key:r.key,name:r.name,qty:Number(r.physical),unit:r.unit,system:r.system,variance:r.variance,price:r.price,variance_value:r.variance_value}));
    await root.StockExcel.exportFile(excelContext(kind,p.end,p.end,rows,p.id));
   }else{
    const doc=state.documents.find(x=>x.id===id&&x.type==='sales'&&!x.void);if(!doc)throw Error('Sales tidak ditemukan.');
