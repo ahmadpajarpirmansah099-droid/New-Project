@@ -41,6 +41,7 @@ function runtime(requestId='request') {
   let allowConfirm = true, writeFails = false, storageAccesses = 0;
   let lastDialog, beforeWrite = async () => {}, refreshMaster = async () => {};
   let readAfterWrite, awaitingStock = false;
+  const master = {};
   const data = {
     state: { periods: [{ id: 'period', start: '2026-11-01', status: 'active', opening: {} }], documents: [] },
     catalog: [
@@ -81,7 +82,7 @@ function runtime(requestId='request') {
       }
     },
     AppAuth: { getContext: () => ({ activeDivisionId: 'division' }), getClient: () => ({}) },
-    MasterDataStore: { initialize: () => refreshMaster() },
+    MasterDataStore: { initialize: () => refreshMaster(), load: () => master, flush: async () => {} },
     StockOpnameService: {
       current: () => data,
       reset() {},
@@ -111,7 +112,7 @@ function runtime(requestId='request') {
   vm.createContext(w);
   vm.runInContext(contentsOfStockOpnameUi().replace(' root.StockOpnameUI=', ' root.activeFormForTest=()=>form;\n root.StockOpnameUI='), w);
   return {
-    ui: w.StockOpnameUI, data, writes, confirmations, toasts, page,
+    ui: w.StockOpnameUI, data, master, writes, confirmations, toasts, page,
     pageRenders: () => pageRenders,
      enableExpenseParts() { partsEnabled=true; }, parts,
      enableReceiptParts() {
@@ -1791,20 +1792,6 @@ test('Move totals include linked legacy periods but exclude voids and other mont
   assert.match(t.page.innerHTML, /data-label="STOK SISTEM"><span>113 ML<\/span>/);
 });
 
-test('legacy Move postings keep their item visible when it is absent from the current catalog', () => {
-  const t = runtime();
-  t.data.state.periods[0].legacy_period_ids = ['legacy'];
-  t.data.state.documents = [{
-    id: 'in', period_id: 'legacy', type: 'move_in',
-    postings: [{ key: 'm:old', name: 'Barang lama', unit: 'ML', qty: 20 }]
-  }];
-  t.ui.render();
-  const row = [...t.page.innerHTML.matchAll(/<tr><th scope="row"[\s\S]*?<\/tr>/g)]
-    .find(([html]) => html.includes('title="Barang lama"'));
-  assert.ok(row);
-  assert.match(row[0], /data-label="STOK SISTEM"><span>20 ML<\/span>/);
-});
-
 test('reopened calendar counts submit the original physical quantities and count date', async () => {
   for (const [start, end, countedAt] of [
     ['2026-11-01', '2026-11-30', '2026-11-20'],
@@ -2053,4 +2040,87 @@ test('WIP item cards keep output totals and source actions without listing consu
  assert.match(history,/data-lucide="pencil"/);
  await t.click('edit',{soId:'production-11111111'});
  assert.equal(t.activeForm().id,'production-11111111');
+});
+
+const oldSyrup = { key: 'm:old', name: 'Sirup Lama', unit: 'ML', units: [{ unit: 'ML', factor: 1 }] };
+
+test('a deactivated item leaves the table, the count, the template and every input list at once', async () => {
+  const t = runtime(), p = t.data.state.periods[0];
+  p.opening = { 'm:a': 10, 'm:old': 500 };
+  p.opening_catalog = [oldSyrup, { key: 'w:old', name: 'WIP Lama', unit: 'ML', yield: 100 }, { key: 's:old', name: 'Menu Lama' }];
+  t.data.state.documents = [{ id: 'r', period_id: 'period', type: 'receipt', start: TEST_TODAY, end: TEST_TODAY, postings: [{ ...oldSyrup, qty: 5 }] }];
+  t.ui.render();
+  assert.match(t.page.innerHTML, /Susu/);
+  assert.doesNotMatch(t.page.innerHTML, /Lama/);
+  await t.ui.open('close');
+  let template;
+  t.setExcel({ exportFile: async context => { template = Array.from(context.rows, row => row.key); } });
+  await t.click('excel-form');
+  assert.deepEqual(template, ['m:a', 'w:a']);
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '9');
+  t.input({ soKey: 'w:a', soProp: 'qty' }, '0');
+  await t.click('submit');
+  assert.deepEqual(Object.keys(t.writes[0].input.counts), ['m:a', 'w:a']);
+  for (const kind of ['sales', 'production']) {
+    await t.ui.open(kind);
+    assert.doesNotMatch(t.page.innerHTML, /Lama/);
+  }
+  for (const [kind, field] of [['receipt', 'soReceiptSearch'], ['expense', 'soExpenseSearch']]) {
+    await t.ui.open(kind);
+    t.input({ [field]: '' }, 'lama');
+    assert.match(t.searchResults.innerHTML, /Tidak ada barang/);
+  }
+});
+
+test('editing a transaction keeps a line whose item or menu was deactivated later', async () => {
+  const t = runtime();
+  const doc = (id, type, more) => ({ id, period_id: 'period', type, start: TEST_TODAY, end: TEST_TODAY, edit_version: '1', ...more });
+  t.data.state.documents = [
+    doc('r', 'receipt', { lines: [{ key: 'm:old', qty: '5', unit: 'ML' }, { key: 'm:a', qty: '2', unit: 'ML' }], postings: [{ ...oldSyrup, qty: 5 }, { key: 'm:a', name: 'Susu', unit: 'ML', qty: 2 }] }),
+    doc('s', 'sales', { lines: [{ key: 's:old', qty: '3' }, { key: 's:a', qty: '1' }], postings: [{ key: 'm:a', name: 'Susu', unit: 'ML', qty: -4 }], catalog_snapshot: { menus: [{ id: 'old', nama_menu: 'Menu Lama' }, { id: 'a', nama_menu: 'Menu' }] } })
+  ];
+  const saved = () => t.writes.at(-1).input.lines.map(line => [line.key, line.qty]);
+  await t.click('edit', { soId: 'r' });
+  assert.match(t.page.innerHTML, /<strong>Sirup Lama<\/strong>/);
+  t.input({ soKey: 'm:a', soProp: 'qty' }, '7');
+  await t.click('submit');
+  assert.deepEqual(saved(), [['m:old', '5'], ['m:a', '7']]);
+  await t.click('edit', { soId: 's' });
+  t.input({ soKey: 's:a', soProp: 'qty' }, '4');
+  await t.click('submit');
+  assert.deepEqual(saved(), [['s:a', '4'], ['s:old', '3']]);
+  assert.doesNotMatch(t.page.innerHTML.slice(t.page.innerHTML.indexOf('so-layout-table')), /Lama/);
+});
+
+test('a closed month keeps a deactivated item with numbers and leaves out one without any', async () => {
+  const t = runtime(), p = t.data.state.periods[0], units = [{ unit: 'PCS', factor: 1 }];
+  const result = (key, name, opening, physical, movements = {}) => ({ key, name, unit: 'PCS', units, opening, movements, system: opening, physical, variance: physical - opening, variance_value: 0 });
+  Object.assign(p, { status: 'closed', end: TEST_TODAY, result: [
+    result('m:a', 'Susu', 0, 0), result('w:a', 'WIP', 3, 3), result('m:cup', 'Cup Lama', 4, 0),
+    result('m:lid', 'Tutup Lama', 0, 0), result('m:straw', 'Sedotan Lama', 0, 0, { receipt: 5, Waste: -5 })
+  ] });
+  t.ui.render();
+  assert.match(t.page.innerHTML, /Cup Lama/);
+  assert.match(t.page.innerHTML, /Sedotan Lama/);
+  assert.doesNotMatch(t.page.innerHTML, /Tutup Lama/);
+  let rows;
+  t.setExcel({ exportFile: async context => { rows = Array.from(context.rows, row => row.key); } });
+  await t.click('excel-close', { soId: p.id });
+  assert.deepEqual(rows, ['m:a', 'w:a', 'm:cup', 'm:straw']);
+  p.status = 'reopened';
+  await t.ui.open('close');
+  assert.match(t.page.innerHTML, /<small>4 barang dihitung/);
+  assert.doesNotMatch(t.page.innerHTML, /Tutup Lama/);
+  await t.click('submit');
+  assert.deepEqual(t.writes[0].input.counts, { 'm:cup': { qty: '0', unit: 'PCS' }, 'm:straw': { qty: '0', unit: 'PCS' }, 'm:a': { qty: '0', unit: 'PCS' }, 'w:a': { qty: '3', unit: 'PCS' } });
+});
+
+test('coming back to Stock Opname after a Master Barang change loads the list again', async () => {
+  const t = runtime();
+  t.data.read_at = '2026-11-22T17:00:00.000Z';
+  const show = async updated => { t.master.updated_at = updated; t.ui.show(); await new Promise(resolve => setImmediate(resolve)); };
+  await show('2026-11-22T16:59:59.000Z');
+  assert.doesNotMatch(t.page.innerHTML, /Data terbaru dimuat/);
+  await show('2026-11-22T17:00:01.000Z');
+  assert.match(t.page.innerHTML, /Data terbaru dimuat/);
 });

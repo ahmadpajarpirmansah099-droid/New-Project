@@ -35,7 +35,10 @@
   const available=new Map(rows.map(row=>[row.key,row])),seen=new Set(),counts={};
   for(const line of data.slice(1)){
    const key=String(line[0]||'');if(!key)throw Error('Ada baris tanpa ID barang atau menu.');
-   const row=available.get(key);if(!row||row.error||seen.has(key))throw Error('Barang/menu tidak tersedia, tidak valid, atau berulang: '+key);
+   const row=available.get(key);
+   // The file can be older than a deactivation. Its count is no longer needed, but its sales would be lost.
+   if(!row&&(kind==='close'||!line[2]))continue;
+   if(!row||row.error||seen.has(key))throw Error('Barang/menu tidak tersedia, tidak valid, atau berulang: '+(line[1]||key));
    seen.add(key);
    const unit=String(line[3]||'');
    if(kind==='close'&&!row.units?.some(u=>u.unit===unit))throw Error('Satuan tidak sesuai untuk '+row.name+'.');
